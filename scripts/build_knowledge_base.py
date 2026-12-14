@@ -1,6 +1,18 @@
-# scripts/build_knowledge_base.py（阶段版：文档加载 + 分块，5.4 / 5.5 继续补全）
+"""将 PDF 或 Markdown 课程文档导入百炼向量对应的 Milvus 集合。"""
 
+import argparse
+import asyncio
+import sys
+import uuid
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from backend.core import dashscope
+from backend.core.knowledge_base import (
+    COLLECTION_NAME, DocumentChunk, KnowledgeBaseClient, generate_chunk_id, keyword_vector,
+)
+from backend.core.llm_factory import get_llm
 from langchain_community.document_loaders import PyPDFLoader, TextLoader
 from langchain_core.documents import Document
 from langchain_text_splitters import (
@@ -125,21 +137,6 @@ def split_documents(docs: list[Document], file_path: str) -> list[Document]:
 
 
 
-# scripts/build_knowledge_base.py（阶段版追加，5.5 补 Milvus 写入后形成完整版）
-
-import uuid
-import sys
-from pathlib import Path
-
-# 把项目根目录加入 Python 路径，使得 build_knowledge_base.py 能 import backend.*
-sys.path.insert(0, str(Path(__file__).parent.parent))
-
-from langchain_core.documents import Document
-from backend.core.knowledge_base import BGEMEmbedder, DocumentChunk, generate_chunk_id
-
-BATCH_SIZE = 12   # BGE-M3 批量推理大小（12 = 速度与显存的经验平衡点）
-
-
 def embed_chunks(
     chunks: list[Document],
     course_id: str,
@@ -147,53 +144,26 @@ def embed_chunks(
     tenant_id: str = "tenant_default",
     version: str = "1.0",
 ) -> list[DocumentChunk]:
-    """
-    对 split_documents() 产出的 chunk 列表做 BGE-M3 嵌入，返回 DocumentChunk 列表。
+    """按文档模式请求百炼稠密向量，同时构建关键词向量。"""
+    texts = [chunk.page_content for chunk in chunks]
+    vectors = dashscope.embed(texts, "document")
+    return [
+        DocumentChunk(
+            id=generate_chunk_id(chunk.page_content, document_id, i),
+            content=chunk.page_content,
+            embedding=dense,
+            sparse_embedding=keyword_vector(chunk.page_content),
+            course_id=course_id,
+            document_id=document_id,
+            source_name=chunk.metadata.get("source_name", ""),
+            chunk_type=chunk.metadata.get("chunk_type", "text"),
+            chunk_index=i,
+            version=version,
+            tenant_id=tenant_id,
+        )
+        for i, (chunk, dense) in enumerate(zip(chunks, vectors, strict=True))
+    ]
 
-    BGE-M3 推理为 CPU / GPU-bound，按 BATCH_SIZE 批量处理：
-    - 减少模型推理次数（每次推理有固定启动开销）
-    - 控制显存/内存峰值（整批一次性推理会爆显存）
-
-    Args:
-        chunks:      split_documents() 返回的 list[Document]
-        course_id:   所属课程 UUID
-        document_id: 文档的 UUID（用于 Milvus 幂等更新，删旧插新）
-        tenant_id:   租户 ID，用于 Milvus 多租户过滤
-        version:     课程版本号
-
-    Returns:
-        list[DocumentChunk]，每项包含 dense + sparse 向量，可直接写入 Milvus
-    """
-    embedder = BGEMEmbedder.get_instance()   # 单例，首次调用加载模型
-    all_doc_chunks: list[DocumentChunk] = []
-    total = len(chunks)
-    for batch_start in range(0, total, BATCH_SIZE):
-        batch = chunks[batch_start: batch_start + BATCH_SIZE]
-        texts = [c.page_content for c in batch]
-        # BGE-M3 批量推理：同时拿到 dense 和 sparse
-        dense_vecs, sparse_vecs = embedder.encode(texts, batch_size=BATCH_SIZE)
-        for i, (chunk, dense, sparse) in enumerate(zip(batch, dense_vecs, sparse_vecs)):
-            global_index = batch_start + i    # 在整个文档中的顺序编号
-
-            all_doc_chunks.append(DocumentChunk(
-                id=generate_chunk_id(chunk.page_content, document_id, global_index),
-                content=chunk.page_content,
-                embedding=dense,
-                sparse_embedding=sparse,
-                course_id=course_id,
-                document_id=document_id,
-                source_name=chunk.metadata.get("source_name", ""),
-                chunk_type=chunk.metadata.get("chunk_type", "text"),
-                chunk_index=global_index,
-                version=version,
-                tenant_id=tenant_id,
-            ))
-
-        done = min(batch_start + BATCH_SIZE, total)
-        print(f"  嵌入进度：{done}/{total}")
-
-    print(f"  嵌入完成：{len(all_doc_chunks)} 个 DocumentChunk")
-    return all_doc_chunks
 
 MAX_CONTEXT_CONCURRENCY = 5
 
@@ -210,8 +180,6 @@ CONTEXTUAL_CHUNK_PROMPT = """\
 请用一句简洁的中文，描述这段内容在整个文档中的位置和作用，以便改善检索效果。
 只输出这一句描述，不要加任何前缀或标签。"""
 
-from backend.core.llm_factory import get_llm
-import asyncio
 async def generate_chunk_context(
     llm,
     document_text: str,
@@ -224,7 +192,7 @@ async def generate_chunk_context(
     失败时返回空字符串，调用方保留原始 chunk 文本（降级处理）。
 
     Args:
-        llm:           DeepSeek LLM 实例（via get_llm）
+        llm:           中转站 LLM 实例（via get_llm）
         document_text: 整篇文档全文（截断至 8000 字）
         chunk_content: 当前 chunk 的原始文本
         semaphore:     并发限流（最多 MAX_CONTEXT_CONCURRENCY 个 LLM 请求同时进行）
@@ -296,26 +264,11 @@ async def add_context(
 
 # ── Step 4：写入 Milvus ────────────────────────────────────────
 
-from backend.core.knowledge_base import KnowledgeBaseClient
 def write_to_milvus(doc_chunks: list[DocumentChunk]) -> None:
-    """
-    将 embed_chunks() 产出的 DocumentChunk 列表写入 Milvus。
-
-    先按 document_id 删除同文档旧版本 chunk，再批量 upsert，
-    保证文档更新时不残留旧数据。
-    """
-    if not doc_chunks:
-        print("  ⚠️  无 chunk 可写入，跳过")
-        return
-
-    kb          = KnowledgeBaseClient()
-    document_id = doc_chunks[0].document_id
-    #
-    # print(f"  🗑️  删除旧版本 chunk（document_id={document_id[:8]}…）")
-    # kb.delete_document_chunks(document_id)
-
-    written = kb.upsert_chunks(doc_chunks)
-    print(f"  ✅ 写入完成：{written} 个 chunk → knowledge_domain")
+    """使用独立集合，不删除旧模型的文档。"""
+    if doc_chunks:
+        written = KnowledgeBaseClient().upsert_chunks(doc_chunks)
+        print(f"  ✅ 写入完成：{written} 个 chunk → {COLLECTION_NAME}")
 
 
 # ── 主流水线 ─────────────────────────────────────────────────
@@ -334,7 +287,7 @@ async def build_pipeline(
       Step 1   读取文档（PyPDFLoader / TextLoader）
       Step 2   智能分块（MarkdownHeaderTextSplitter / RecursiveCharacterTextSplitter）
       Step 2.5 Contextual RAG 上下文增强（LLM 并发，可跳过）
-      Step 3   BGE-M3 嵌入（dense + sparse 双向量）
+      Step 3   百炼稠密向量和关键词稀疏向量
       Step 4   写入 Milvus（MilvusClient upsert）
     """
     print(f"\n{'='*55}")
@@ -361,7 +314,7 @@ async def build_pipeline(
         chunks = await add_context(chunks, docs)
 
     # Step 3：嵌入
-    print("\n🔢 Step 3/4  BGE-M3 嵌入…")
+    print("\n🔢 Step 3/4  百炼向量化…")
     doc_chunks = embed_chunks(
         chunks,
         course_id=course_id,
@@ -377,22 +330,18 @@ async def build_pipeline(
     print(f"\n🎉 完成！共处理 {len(doc_chunks)} 个 chunk")
     print(f"   document_id = {document_id}")
     print(f"   ⚠️  更新此文档时请保留此 document_id")
-if __name__ == '__main__':
-    import asyncio
-    FILE_PATH = "/Users/ligang/Desktop/LiveEduAgent/samples/sample2.md"
-    COURSE_ID = "3e76aeed-5e01-4aa7-be8d-2055d12b9ea7"  # 替换为实际课程 UUID
-    DOCUMENT_ID = None  # None = 自动生成；更新同一文档时填入上次输出的 ID
-    TENANT_ID = "tenant_default"
-    VERSION = "1.0"
-    USE_CONTEXT = True  # False = 跳过 Contextual RAG（快速调试，不消耗 API 配额）
 
-    doc_id = DOCUMENT_ID or str(uuid.uuid4())
 
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--file", required=True, help="PDF 或 Markdown 文件路径")
+    parser.add_argument("--course_id", required=True)
+    parser.add_argument("--document_id", default=str(uuid.uuid4()))
+    parser.add_argument("--tenant_id", default="tenant_default")
+    parser.add_argument("--version", default="1.0")
+    parser.add_argument("--no-context", action="store_true", help="跳过中转站上下文生成，仅调用百炼")
+    args = parser.parse_args()
     asyncio.run(build_pipeline(
-        file_path=FILE_PATH,
-        course_id=COURSE_ID,
-        document_id=doc_id,
-        tenant_id=TENANT_ID,
-        version=VERSION,
-        use_context=USE_CONTEXT,
+        file_path=args.file, course_id=args.course_id, document_id=args.document_id,
+        tenant_id=args.tenant_id, version=args.version, use_context=not args.no_context,
     ))

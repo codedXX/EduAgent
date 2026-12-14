@@ -1,8 +1,6 @@
 # backend/mcp/knowledge_base_server.py
 
 import asyncio
-import os
-import sys
 
 from mcp.server.fastmcp import FastMCP
 
@@ -23,8 +21,7 @@ async def search_knowledge_base(
     """
     Hybrid semantic + keyword search over the EduAgent Milvus knowledge base.
 
-    Uses BGE-M3 dual-vector encoding combined with Milvus hybrid_search
-    and WeightedRanker fusion, followed by BGE-Reranker cross-encoder reranking.
+    Uses DashScope embeddings, Milvus hybrid search and DashScope reranking.
 
     Args:
         query:     Search query in Chinese or English
@@ -45,8 +42,7 @@ async def search_knowledge_base(
 
     logger = get_logger(__name__)
 
-    # retrieve() 内部包含 BGE-M3 编码（CPU-bound）和 CrossEncoder 推理（CPU-bound），
-    # 两者都是同步阻塞操作，用 run_in_executor 避免阻塞 async 事件循环
+    # Milvus 和百炼使用同步客户端，在线程池中执行。
     loop = asyncio.get_running_loop()
     ranked_docs, confidence = await loop.run_in_executor(
         None,

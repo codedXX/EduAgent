@@ -65,7 +65,7 @@ def poll(client: httpx.Client, headers: dict, review_id: str,
         if status in ("done", "failed"):
             return data
         time.sleep(interval)
-    sys.exit("⏰ 超时：仍未完成。请检查后端日志（搜 resume.background_task_failed / 是否配了可用的 DEEPSEEK_API_KEY）。")
+    sys.exit("⏰ 超时：仍未完成。请检查后端日志（搜 resume.background_task_failed / 是否配了可用的 OPENAI_API_KEY）。")
 
 
 def print_report(data: dict) -> None:

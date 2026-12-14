@@ -5,7 +5,7 @@
 # 前置条件：
 #   1. PostgreSQL 已启动 + 已 seed（student01 账号）
 #   2. 后端已启动：uvicorn backend.main:app --reload --port 8000
-#   3. .env.local 配好 DEEPSEEK_API_KEY
+#   3. .env.local 配好 OPENAI_API_KEY
 # 运行：python scripts/manual_tests/itv_07_12_http.py
 
 import sys

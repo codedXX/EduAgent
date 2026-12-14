@@ -246,7 +246,7 @@ async def _llm_route(message: str) -> _RouteResult:
     """
     调用 LLM 对用户输入做跨 Agent 路由判断。
 
-    替代原 IntentRouter（MiniLM 7 分类 + LLM 兜底）——跨 Agent 路由直接用 LLM 判断，
+    跨 Agent 路由直接用中转站模型判断，
     无需本地分类模型（这个路径调用频率低，LLM 开销可接受）。
     异常时降级返回 qa 路由，不阻断 SSE 流。
 
@@ -304,7 +304,7 @@ async def unified_chat_stream(
 
     流程：
         1. 规则前置拦截（五类社交/元场景，零 Token 直接返回）
-        2. LLM 路由判断（_llm_route，DeepSeek 直接分类，无本地模型）
+        2. LLM 路由判断（_llm_route，中转站 直接分类，无本地模型）
         3. 推送 routing_decision 事件（前端显示路由卡片）
         4a. qa 路由      → 流式执行 QA Agent
         4b. exam/resume/interview → 推送 guidance 引导跳转

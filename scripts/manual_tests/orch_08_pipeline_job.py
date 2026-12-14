@@ -14,7 +14,7 @@
 #           连续发送 AUTO_ANSWERS，推动面试从 WARMUP → TECH_BASE → PROJECT 阶段递进
 # ══════════════════════════════════════════════════════════════════════
 #
-# 依赖：DeepSeek API / PostgreSQL:5433
+# 依赖：中转站 API / PostgreSQL:5433
 # 运行：conda activate edu_agent && python scripts/manual_tests/orch_08_pipeline_job.py
 
 import sys

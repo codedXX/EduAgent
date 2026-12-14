@@ -33,17 +33,14 @@ class Settings(BaseSettings):
     milvus_host: str = "localhost"
     milvus_port: int = 19531     # 本机 19530 已占用，隔离到 19531
 
-    # ── 大模型（DeepSeek）──
-    deepseek_api_key: str                                   # 必填：DeepSeek 的 API Key
-    deepseek_base_url: str = "https://api.deepseek.com/v1"  # DeepSeek 接口地址
-    deepseek_model_chat: str = "deepseek-chat"              # 对话模型名
-    deepseek_model_coder: str = "deepseek-coder"            # 代码模型名
-
-    # ── 本地模型权重路径 ──
-    reranker_model_path: str = "./models/reranker/bge-reranker-large"    # 精排模型
-    classifier_model_path: str = "./models/classifier/all-MiniLM-L6-v2"  # 意图分类模型
-    bge_m3_model_path: str = "./models/embedding/bge-m3"                 # 嵌入模型
-    finetuned_classifier_path: str="./models/classifier/finetune"
+    # 聊天中转和百炼使用独立的地址与凭证。仅在调用相应服务时检查密钥。
+    openai_base_url: str
+    openai_model: str
+    openai_api_key: str = ""
+    dashscope_base_url: str = "https://dashscope.aliyuncs.com/api/v1"
+    dashscope_embedding_model: str = "qwen3.7-text-embedding-flash"
+    dashscope_rerank_model: str = "qwen3.7-text-rerank"
+    dashscope_api_key: str = ""
 
     # ── JWT 认证 ──
     jwt_secret_key: str                           # 必填：签发登录令牌用的密钥

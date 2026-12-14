@@ -2,7 +2,7 @@
 # 07-11 实测：build_interview_graph 编译整张图，并用 MemorySaver 跑多轮，
 # 观察 current_stage 如何随对话自动推进（warmup → tech_base → ...）。
 #
-# 前置条件：PostgreSQL 已启动 + 已 seed + .env.local 配好 DEEPSEEK_API_KEY。
+# 前置条件：PostgreSQL 已启动 + 已 seed + .env.local 配好 OPENAI_API_KEY。
 # 运行：python scripts/manual_tests/itv_07_11_graph.py
 
 import asyncio

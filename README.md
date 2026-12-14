@@ -1,7 +1,7 @@
 # EduAgent — 教育场景的 AI 多智能体辅助平台
 
 > 面向 IT 教育培训机构的 AI 原生教学辅助系统。  
-> 基于 **LangChain 1.2.10 + LangGraph 1.0.9 + FastAPI** 构建，核心大模型为 **DeepSeek-V3 / DeepSeek-Coder-V2**。
+> 基于 **LangChain 1.2.10 + LangGraph 1.0.9 + FastAPI** 构建，通过 OpenAI 兼容中转站调用 **claude-sonnet-5**，检索使用阿里云百炼。
 
 ---
 
@@ -24,7 +24,7 @@ EduAgent 将这四类业务分别封装为独立的 AI Agent，每个 Agent 融�
 
 | Agent | 业务能力 | 核心技术范式 |
 |-------|---------|------------|
-| **智能问答（QA）** | 基于课程知识库实时答疑 | RAG 混合检索 + BGE-M3 + Reranker 精排 + SSE 流式 |
+| **智能问答（QA）** | 基于课程知识库实时答疑 | Milvus 混合检索 + 百炼向量化与精排 + SSE 流式 |
 | **试卷批改（Exam）** | 自动批改选择题 / 简答题 / 编程题 | 三轨并行批改 + HitL 教师确认环 |
 | **简历审查（Resume）** | 六维度评分并给出改进建议 | PDF 解析 + 结构化抽取 + 多维度并行评分 |
 | **模拟面试（Interview）** | 五阶段全程技术面试陪练 | 状态机对话 + Think Tool 双轨质量评估 |
@@ -40,18 +40,16 @@ EduAgent 将这四类业务分别封装为独立的 AI Agent，每个 Agent 融�
 | 开发语言 | Python 3.11（严格锁定） |
 | Web 框架 | FastAPI + SSE-Starlette |
 | Agent 框架 | LangChain 1.2.10 + LangGraph 1.0.9 |
-| 主力大模型 | DeepSeek-V3（问答 / 简历 / 面试）|
-| 代码批改模型 | DeepSeek-Coder-V2 |
+| 对话、批改、摘要与意图识别 | claude-sonnet-5（OpenAI 兼容中转站） |
 | 向量数据库 | Milvus |
 | 关系数据库 | PostgreSQL + SQLAlchemy（全异步）|
 | 缓存 | Redis |
 | 对象存储 | MinIO |
-| 嵌入模型 | BGE-M3（进程内，dense + sparse 双输出）|
-| 精排模型 | BGE-Reranker-large（进程内）|
-| 意图分类 | MiniLM-L6-v2（进程内）|
+| 嵌入模型 | qwen3.7-text-embedding-flash（阿里云百炼） |
+| 精排模型 | qwen3.7-text-rerank（阿里云百炼） |
 | 前端 | Vue3 + TypeScript + Element Plus |
 
-> BGE-M3、BGE-Reranker、MiniLM **三个本地模型均为进程内调用**，无需单独起服务，启动时随后端进程并行预热。
+> 后端按需调用远程接口，启动时无需下载、加载或预热模型权重。
 
 ---
 
@@ -69,7 +67,7 @@ EduAgent 将这四类业务分别封装为独立的 AI Agent，每个 Agent 融�
                      │
 ┌────────────────────▼────────────────────────────┐
 │          编排层   Orchestrator                   │
-│    MiniLM 意图识别 → 单 Agent 路由 / Pipeline     │
+│    规则和中转模型识别意图 → 单 Agent 路由 / Pipeline     │
 └──────┬───────────┬───────────┬───────────┬──────┘
        │           │           │           │
   ┌────▼───┐  ┌───▼────┐  ┌───▼────┐  ┌───▼──────┐
@@ -77,8 +75,8 @@ EduAgent 将这四类业务分别封装为独立的 AI Agent，每个 Agent 融�
   │ Agent  │  │ Agent  │  │ Agent  │  │  Agent   │
   └────────┘  └────────┘  └────────┘  └──────────┘
                        公共层
-       ├── LLM Factory（DeepSeek API 统一封装）
-       ├── BGE-Reranker / MiniLM / MemorySaver
+       ├── LLM Factory（OpenAI 兼容中转站）
+       ├── 百炼 Embedding / Rerank / MemorySaver
        └── MCP Server（知识库检索 + Web 搜索）
                      │
 ┌────────────────────▼────────────────────────────┐
@@ -91,9 +89,9 @@ EduAgent 将这四类业务分别封装为独立的 AI Agent，每个 Agent 融�
 ## 环境要求
 
 - Python **3.11**（严格锁定，不兼容其他版本）
-- Conda（推荐用于环境隔离）
+- uv（管理 Python 环境）
 - Docker & Docker Compose
-- DeepSeek API Key
+- 中转站 API Key 和阿里云百炼 API Key
 
 ---
 
@@ -105,15 +103,15 @@ EduAgent 将这四类业务分别封装为独立的 AI Agent，每个 Agent 融�
 git clone <repo-url>
 cd EduAgent
 
-conda create -n edu_agent python=3.11 -y
-conda activate edu_agent
-pip install -r requirments.txt
+uv venv --python 3.11 EduAgentEnv  # 已有环境可跳过
+source EduAgentEnv/bin/activate
+uv pip install -r requirments.txt
 ```
 
 ### 2. 配置环境变量
 
 ```bash
-cp .env.example .env.local
+cp -n .env.example .env.local
 ```
 
 打开 `.env.local`，填写必填项：
@@ -121,20 +119,33 @@ cp .env.example .env.local
 ```ini
 DB_USER=your_db_user
 DB_PASSWORD=your_db_password
-DEEPSEEK_API_KEY=sk-xxxxxxxxxxxxxxxx
+OPENAI_BASE_URL=http://8.134.19.201:20089/v1
+# 使用的模型名称
+OPENAI_MODEL=claude-sonnet-5
+# 你自己的 API 密钥
+OPENAI_API_KEY=
+
+# 阿里云百炼（北京地域），向量化和重排共用此密钥
+DASHSCOPE_BASE_URL=https://dashscope.aliyuncs.com/api/v1
+DASHSCOPE_EMBEDDING_MODEL=qwen3.7-text-embedding-flash
+DASHSCOPE_RERANK_MODEL=qwen3.7-text-rerank
+DASHSCOPE_API_KEY=
 JWT_SECRET_KEY=any-random-secret-string
 ```
+
+`OPENAI_API_KEY` 只供中转站使用，`DASHSCOPE_API_KEY` 供百炼的向量化和重排共用。默认使用[百炼北京地域](https://help.aliyun.com/zh/model-studio/base-url)，如使用其他地域或业务空间专属域名，请将 `DASHSCOPE_BASE_URL` 改为对应的原生 API 地址，保留路径 `/api/v1`。更新配置后重启后端。
+
+中转站需要支持 `/chat/completions`、SSE 流式输出和工具调用。当前中转地址使用明文 HTTP，建议使用服务商提供的 HTTPS 地址再传输真实密钥和学员资料。不要把密钥写进前端或提交到 Git。
 
 ### 3. 启动基础设施
 
 ```bash
-docker-compose --env-file .env.local up -d postgres redis minio etcd milvus langfuse
+docker compose --env-file .env.local up -d postgres minio etcd milvus
 ```
 
 ### 4. 初始化数据（首次运行）
 
 ```bash
-python scripts/init_minio.py        # 创建 MinIO Bucket
 python scripts/init_milvus.py       # 创建 Milvus Collection
 python scripts/seed_data.py         # 写入测试用户与试卷数据
 ```
@@ -142,7 +153,7 @@ python scripts/seed_data.py         # 写入测试用户与试卷数据
 ### 5. 验证环境
 
 ```bash
-python scripts/verify_env.py
+python check_env.py
 ```
 
 ### 6. 启动后端
@@ -201,7 +212,7 @@ npm run dev
 ```
 EduAgent/
 ├── backend/
-│   ├── main.py                  # FastAPI 入口 & lifespan（模型预热 + DB 迁移）
+│   ├── main.py                  # FastAPI 入口 & lifespan（MCP 服务 + DB 迁移）
 │   ├── config.py                # pydantic-settings 配置（从 .env.local 读取）
 │   ├── dependencies.py          # JWT 鉴权依赖注入
 │   ├── api/v1/                  # 路由：qa / exam / resume / interview / auth
@@ -211,10 +222,11 @@ EduAgent/
 │   │   ├── resume/
 │   │   └── interview/
 │   ├── core/
-│   │   ├── llm_factory.py       # LLM 统一工厂（DeepSeek via OpenAI 兼容接口）
+│   │   ├── llm_factory.py       # LLM 统一工厂（OpenAI 兼容中转站）
 │   │   ├── orchestrator.py      # 编排器（意图路由 + Pipeline）
-│   │   ├── knowledge_base.py    # BGE-M3 向量检索
-│   │   ├── reranker.py          # BGE-Reranker 精排
+│   │   ├── knowledge_base.py    # Milvus 混合检索
+│   │   ├── reranker.py          # 召回与百炼精排
+│   │   ├── dashscope.py         # 百炼向量化与重排 HTTP 接口
 │   │   ├── memory.py            # MemorySaver 对话记忆管理
 │   │   └── retry.py             # 三层兜底重试
 │   ├── db/migrations.py         # 启动时自动执行的幂等 DDL 补丁
@@ -223,16 +235,12 @@ EduAgent/
 │   ├── views/                   # 页面（qa / exam / resume / interview / login）
 │   ├── api/                     # HTTP 客户端封装
 │   └── stores/                  # Pinia 状态管理
-├── models/                      # 本地模型权重（.gitignore，启动时自动下载）
-│   ├── reranker/bge-reranker-large/
-│   ├── classifier/all-MiniLM-L6-v2/
-│   └── embedding/bge-m3/
 ├── scripts/
 │   ├── init_milvus.py           # 初始化向量集合
 │   ├── seed_data.py             # 填充测试数据
-│   ├── build_knowledge_base.py  # 导入知识库文档
-│   └── verify_env.py            # 环境自检
-├── tests/                       # 单元测试 + 集成测试（76 passed / 1 skipped）
+│   └── build_knowledge_base.py  # 导入知识库文档
+├── check_env.py                 # 环境自检
+├── tests/                       # 远程模型接口的离线测试
 ├── requirments.txt
 ├── docker-compose.yml
 └── .env.example
@@ -242,15 +250,18 @@ EduAgent/
 
 ## 知识库导入
 
-首次使用或知识库重建后，需手动导入课程文档：
+原有 `knowledge_domain` 集合保留。新模型生成的向量与旧向量不能混用，请从原始 PDF 或 Markdown 重新导入到 `knowledge_domain_qwen37_flash`。首次使用时，在 Milvus 启动后执行以下命令，替换文件路径及课程 ID。
 
 ```bash
-# 重建 Milvus Collection（Phase D 后需执行）
 python scripts/init_milvus.py
-
-# 导入文档（支持 PDF / Word / Markdown）
-python scripts/build_knowledge_base.py --file <文档路径> --course_id <课程UUID>
+python scripts/build_knowledge_base.py --file "课程讲义.md" --course_id "课程UUID"
 ```
+
+初始化脚本遇到已有集合会跳过。导入默认通过中转站生成上下文，加上 `--no-context` 可跳过这一步，导入时只需百炼密钥。文档分块与用户查询都会发送给百炼，候选片段会提交给重排接口。
+
+[百炼向量接口](https://help.aliyun.com/zh/model-studio/text-embedding-synchronous-api/)每批最多处理 20 条，建库与查询都使用 1024 维稠密向量。关键词分支对中文双字和英文单词进行哈希和词频归一化，无需加载模型。Milvus 混合召回后由[百炼重排接口](https://help.aliyun.com/zh/model-studio/text-rerank-api)评分。更换模型后建议用课程样本复核原有的 0.75 置信度阈值。
+
+在项目根目录运行 `python -m pytest -q tests` 可离线验证请求格式及检索流程。
 
 ---
 

@@ -2,7 +2,7 @@
 # 07-07 实测：generate_response_node 在 WARMUP 和 TECH_BASE 阶段如何生成面试官回应。
 # 演示：① WARMUP 开场白  ② TECH_BASE 首轮（评价自我介绍 + 出第一题）
 #       ③ TECH_BASE 换题（上题反馈 + 下一题）
-# 需 DeepSeek API。运行：python scripts/manual_tests/itv_07_07_resp_warmup_tech.py
+# 需 中转站 API。运行：python scripts/manual_tests/itv_07_07_resp_warmup_tech.py
 
 import asyncio
 from langchain_core.messages import HumanMessage

@@ -29,8 +29,7 @@ class QAState(TypedDict):
     hyde_document:     Optional[str]  # VAGUE 分支：HyDE 生成的假设文档文本
 
     # ── ④ 检索与精排结果─────────────────────────────────────────
-    # retrieve() 内部已处理 BGE-M3 编码，State 无需存储中间向量
-    ranked_chunks:      list[dict]   # BGEReranker 精排后的 Top-K chunk
+    ranked_chunks:      list[dict]   # 百炼精排后的 Top-K chunk
     confidence:         float        # 精排置信度 [0, 1]
     is_high_confidence: bool         # confidence >= 0.75
     web_search_results: list[dict]   # Web Search MCP 返回结果（低置信度时填充）

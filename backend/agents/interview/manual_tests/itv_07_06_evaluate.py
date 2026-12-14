@@ -2,7 +2,7 @@
 # 07-06 实测：evaluate_answer_node 给学员回答打质量标签。
 # 演示三条路径：① 优秀回答（走 Think Tool + LLM 两步）② 明确不会（走快速路径，不调用 LLM）
 #               ③ WARMUP 阶段（跳过评估，直接 ADEQUATE）
-# 需 DeepSeek API（.env.local 里 DEEPSEEK_API_KEY）。运行：
+# 需 中转站 API（.env.local 里 OPENAI_API_KEY）。运行：
 #   python scripts/manual_tests/itv_07_06_evaluate.py
 
 import asyncio

@@ -25,7 +25,6 @@ from backend.core.memory import (
 )
 from backend.config import get_settings
 from backend.core.logger import get_logger
-from backend.core.query_classifier import get_query_classifier
 
 logger = get_logger(__name__)
 
@@ -140,7 +139,7 @@ _GENERAL_KEYWORDS = (
     "几月几号", "星期几", "是几月", "几号了", "日期是", "今天日期",
 )
 
-# 命中即确认为专业问题，跳过 MiniLM，直接进 Layer 2
+# 命中即确认为专业问题，直接选择检索策略
 _SPECIALIZED_KEYWORDS = (
     "课程", "实战", "项目", "案例", "老师", "章节",
     "作业", "课堂", "培训", "我们学的", "课程项目",
@@ -167,7 +166,7 @@ def _rule_classify_general(query: str) -> bool:
 
 
 def _rule_classify_specialized(query: str) -> bool:
-    """规则层：是否含课程/项目信号词（→ 专业，跳过 MiniLM）"""
+    """规则层：是否含课程/项目信号词（→ 专业）"""
     q = query.lower()
     return any(kw in q for kw in _SPECIALIZED_KEYWORDS)
 
@@ -182,18 +181,18 @@ def _fast_rag_strategy(query: str) -> str:
 
 
 async def _determine_rag_strategy(query: str) -> str:
-    """LLM 精判 RAG 策略（仅在规则判为 VAGUE/BROAD 且问题较长时调用）"""
+    """规则无法确定问题类型时，通过中转站一次完成分类和检索策略选择。"""
     try:
-        llm = get_llm("qa", temperature=0)
+        llm = get_llm("intent", temperature=0)
         resp = await llm.ainvoke([
             HumanMessage(content=RAG_STRATEGY_PROMPT.format(query=query))
         ])
         label = _get_message_content(resp).strip().upper()
-        if label in ("PRECISE", "VAGUE", "BROAD"):
+        if label in ("GENERAL", "PRECISE", "VAGUE", "BROAD"):
             return label
     except Exception as e:
         logger.warning("classify_query.rag_strategy_failed", error=str(e))
-    return "PRECISE"   # 兜底：最保守策略
+    return _fast_rag_strategy(query)
 
 
 async def _determine_rag_strategy_fast(query: str) -> str:
@@ -272,33 +271,14 @@ async def classify_query_node(state: QAState) -> dict:
         logger.info("classify_query.general_by_rule", query=original_query[:50])
         return {**_base, "query_type": "GENERAL"}
 
-        # ── Layer 0b：关键词快速通道 → 专业（课程/项目词）──────────
+    # ── Layer 0b：关键词快速通道 → 专业（课程/项目词）──────────
     if _rule_classify_specialized(original_query):
         logger.info("classify_query.specialized_by_keyword", query=original_query[:50])
         strategy = await _determine_rag_strategy_fast(original_query)
         logger.info("classify_query.rag_strategy", strategy=strategy)
         return {**_base, "query_type": strategy}
-    # ── Layer 1：MiniLM 二分类（CPU 推理，线程池避免阻塞）──────
-    loop = asyncio.get_running_loop()
-    label, confidence = await loop.run_in_executor(
-        None, get_query_classifier().classify, original_query
-    )
-
-    if label == "general":
-        logger.info(
-            "classify_query.general_by_minilm",
-            query=original_query[:50],
-            confidence=round(confidence, 4),
-        )
-        return {**_base, "query_type": "GENERAL"}
-    # ── Layer 2：MiniLM → 专业，LLM 判检索策略 ──────────────
-    logger.info(
-        "classify_query.specialized_by_minilm",
-        query=original_query[:50],
-        confidence=round(confidence, 4),
-    )
-    strategy = await _determine_rag_strategy_fast(original_query)
-    logger.info("classify_query.rag_strategy", strategy=strategy)
+    strategy = await _determine_rag_strategy(original_query)
+    logger.info("classify_query.by_relay", strategy=strategy)
     return {**_base, "query_type": strategy}
 
 
@@ -392,7 +372,7 @@ async def retrieve_node(state: QAState) -> dict:
       VAGUE   → 用 hyde_document 替代 original_query（语义扩充）
       BROAD   → 对所有 rewritten_queries 并行检索，结果合并去重
 
-    retrieve() 是同步函数（BGE-M3 CPU 推理 + Milvus 阻塞 IO），
+    retrieve() 是同步函数（百炼 HTTP 请求 + Milvus 阻塞 IO），
     必须用 run_in_executor 包装，避免阻塞 asyncio 事件循环。
     """
     from backend.core.reranker import retrieve, RankedDocument

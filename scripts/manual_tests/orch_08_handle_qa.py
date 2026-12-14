@@ -1,6 +1,6 @@
 # scripts/manual_tests/orch_08_handle_qa.py
 # 测试 Orchestrator.handle 单 QA Agent 真实调用
-# 依赖：DeepSeek API / PostgreSQL:5433 / Milvus:19531
+# 依赖：中转站 API / PostgreSQL:5433 / Milvus:19531
 # 运行：conda activate edu_agent && python scripts/manual_tests/orch_08_handle_qa.py
 
 import sys
@@ -15,7 +15,7 @@ def section(t):
 
 
 async def atest_handle_qa():
-    section("handle 单 QA Agent：真实 DeepSeek + Milvus 调用")
+    section("handle 单 QA Agent：真实 中转站 + Milvus 调用")
     orch = get_orchestrator()
 
     req = AgentRequest(

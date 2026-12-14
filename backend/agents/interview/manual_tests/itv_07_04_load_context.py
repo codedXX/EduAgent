@@ -4,7 +4,7 @@
 # 前置条件：
 #   1. PostgreSQL 已启动（docker-compose up -d postgres）
 #   2. 已 seed：python scripts/seed_data.py（需存在 student01 账号）
-#   3. .env.local 配好 DEEPSEEK_API_KEY
+#   3. .env.local 配好 OPENAI_API_KEY
 # 运行：python scripts/manual_tests/itv_07_04_load_context.py
 
 import asyncio

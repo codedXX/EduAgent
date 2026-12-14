@@ -1,7 +1,7 @@
 # scripts/manual_tests/itv_07_09_report.py
 # 07-09 实测：generate_report_node 基于完整对话生成五维度结构化报告。
 # 喂入一份"已完成面试"的 State（李明的全程对话），看 LLM 输出的报告 JSON。
-# 需 DeepSeek API。运行：python scripts/manual_tests/itv_07_09_report.py
+# 需 中转站 API。运行：python scripts/manual_tests/itv_07_09_report.py
 
 import asyncio
 import json

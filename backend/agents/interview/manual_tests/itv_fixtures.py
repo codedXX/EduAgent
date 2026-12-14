@@ -42,7 +42,7 @@ def new_session_id() -> str:
 
 
 def load_env():
-    """加载 .env.local（DeepSeek key / DB 连接等）。"""
+    """加载 .env.local（中转站 key / DB 连接等）。"""
     from dotenv import load_dotenv
     load_dotenv(".env.local")
 

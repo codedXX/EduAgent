@@ -1,21 +1,15 @@
 # -*-coding:utf-8-*-
 import asyncio
-import os
+import sys
 from pathlib import Path
 
-from dotenv import load_dotenv
-from langchain.chat_models import init_chat_model
 from langchain_core.messages import SystemMessage, HumanMessage
 
-load_dotenv(Path(__file__).resolve().parents[1] / ".env.local")
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from backend.core.llm_factory import get_llm
 
-llm = init_chat_model(
-    model="deepseek-chat",
-    model_provider="openai",
-    api_key=os.environ["DEEPSEEK_API_KEY"],
-    base_url="https://api.deepseek.com/v1",
-    temperature=0,
-)
+llm = get_llm("qa")
+
 
 # async def main():
 #     messages = [

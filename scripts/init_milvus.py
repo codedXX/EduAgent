@@ -1,13 +1,14 @@
 # scripts/init_milvus.py
 # 执行：python scripts/init_milvus.py
-import os
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from pymilvus import MilvusClient, DataType
 from backend.config import get_settings
+from backend.core.dashscope import VECTOR_DIM
+from backend.core.knowledge_base import COLLECTION_NAME
 
-
-MILVUS_URI = f"http://{get_settings().milvus_host}:{get_settings().milvus_port}"
-VECTOR_DIM = 1024                  # BGE-M3 稠密向量维度
-COLLECTION_NAME = "knowledge_domain"  # 单集合，靠 tenant_id 区分租户
 
 
 def build_schema(client: MilvusClient):
@@ -44,12 +45,14 @@ def build_index_params(client: MilvusClient):
 
 
 def main():
-    print(f"连接 Milvus：{MILVUS_URI}")
-    client = MilvusClient(uri=MILVUS_URI)
+    settings = get_settings()
+    uri = f"http://{settings.milvus_host}:{settings.milvus_port}"
+    print(f"连接 Milvus：{uri}")
+    client = MilvusClient(uri=uri)
 
     if client.has_collection(COLLECTION_NAME):
-        print(f"🗑️  删除旧集合 '{COLLECTION_NAME}'...")
-        client.drop_collection(COLLECTION_NAME)
+        print(f"集合 '{COLLECTION_NAME}' 已存在，保留数据并跳过初始化。")
+        return
 
     # create_collection 传 index_params 会一并建索引并加载
     client.create_collection(
@@ -59,7 +62,7 @@ def main():
     )
     print(f"✅ 集合 '{COLLECTION_NAME}' 创建完成（含索引，已加载）")
     print("当前集合：", client.list_collections())
-    print("⚠️  集合已重建，原有数据已清空，请重新运行 build_knowledge_base.py 导入。")
+    print("请运行 build_knowledge_base.py 导入课程文档。")
 
 
 if __name__ == "__main__":

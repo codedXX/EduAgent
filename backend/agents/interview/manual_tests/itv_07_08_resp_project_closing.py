@@ -3,7 +3,7 @@
 # 演示：① PROJECT 新项目第1问（注入简历项目，带过渡语）
 #       ② PROJECT 追问（基于学员回答深挖混合检索细节）
 #       ③ CLOSING 反问邀请  ④ CLOSING 回应学员提问
-# 需 DeepSeek API。运行：python scripts/manual_tests/itv_07_08_resp_project_closing.py
+# 需 中转站 API。运行：python scripts/manual_tests/itv_07_08_resp_project_closing.py
 
 import asyncio
 
