@@ -1,10 +1,9 @@
 # scripts/seed_data.py
-# 执行：python scripts/seed_data.py
+# 执行：python -m scripts.seed_data
 # 用途：灌入本地开发测试账号
 
 import asyncio
 import uuid
-import os
 import asyncpg                       # PostgreSQL 异步驱动（脚本直接用它，简单直接）
 from passlib.context import CryptContext
 from backend.config import get_settings
@@ -21,10 +20,9 @@ DB_DSN = (
     f"/{s.db_name}"
 )
 
-print(f'DB_DSN: {DB_DSN}')
-# print(DB_DSN)
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 TENANT_ID = "tenant_default"
+TEST_PASSWORD = "123456"  # 仅用于本地开发测试
 
 
 async def seed_users():
@@ -33,27 +31,25 @@ async def seed_users():
     print("✅ 数据库连接成功，开始灌入测试账号...")
     try:
         users = [
-            {"username": "admin",     "email": "admin@eduagent.local",     "pwd": "Admin@123456",   "role": "admin"},
-            {"username": "teacher01", "email": "teacher01@eduagent.local", "pwd": "Teacher@123456", "role": "teacher"},
-            {"username": "student01", "email": "student01@eduagent.local", "pwd": "Student@123456", "role": "student"},
-            {"username": "student02", "email": "student02@eduagent.local", "pwd": "Student@123456", "role": "student"},
+            {"username": "admin",     "email": "admin@eduagent.local",     "role": "admin"},
+            {"username": "teacher01", "email": "teacher01@eduagent.local", "role": "teacher"},
+            {"username": "student01", "email": "student01@eduagent.local", "role": "student"},
+            {"username": "student02", "email": "student02@eduagent.local", "role": "student"},
         ]
-        for u in users:
-            await conn.execute(
+        async with conn.transaction():
+            await conn.executemany(
                 """
                 INSERT INTO users (id, tenant_id, username, email, password_hash, role)
                 VALUES ($1, $2, $3, $4, $5, $6)
                 ON CONFLICT (tenant_id, email) DO NOTHING
                 """,
-                str(uuid.uuid4()), TENANT_ID, u["username"], u["email"],
-                pwd_context.hash(u["pwd"]),          # 存哈希，绝不存明文
-                u["role"],
+                [
+                    (uuid.uuid4(), TENANT_ID, u["username"], u["email"],
+                     pwd_context.hash(TEST_PASSWORD), u["role"])
+                    for u in users
+                ],
             )
-        print(f"✅ 测试账号灌入完成（{len(users)} 个，已存在则跳过）：")
-        print("   admin@eduagent.local      / Admin@123456")
-        print("   teacher01@eduagent.local  / Teacher@123456")
-        print("   student01@eduagent.local  / Student@123456")
-        print("   student02@eduagent.local  / Student@123456")
+        print(f"✅ 测试账号处理完成（共 {len(users)} 个，已存在则跳过）")
     finally:
         await conn.close()                           # 无论成败都关闭连接
 
