@@ -1,0 +1,1583 @@
+<?xml version='1.0' encoding='utf-8'?>
+<opml version="2.0">
+  <head>
+    <title>EduAgent 源码调试导图</title>
+  </head>
+  <body>
+    <outline text="EduAgent 源码调试导图">
+      <outline text="01  意图识别">
+        <outline text="问答 · qa">
+          <outline text="“Redis 是什么？” → 执行 QA 图">
+            <outline text="PyCharm 调试 docs/learning/debug_eduagent.py  ·  参数 intent_qa" />
+            <outline text="用进程内的 FastAPI 运行真实统一路由与 SSE。身份和外部服务模拟，未启动前端。本例继续运行真实 QA 图与检索客户端。" />
+            <outline text="POST /api/v1/chat/stream · backend/api/v1/unified_chat.py:295" />
+            <outline text="事件  routing_decision → progress → token → meta → done" />
+          </outline>
+          <outline text="接收与预判">
+            <outline text="1  发送请求">
+              <outline text="docs/learning/intent_lab.py:63" />
+              <outline text="run_intent()" />
+              <outline text="观察  payload" />
+              <outline text="预期  message = “Redis 是什么？” · session_id = intent_qa" />
+              <outline text="在第 63 行左侧打断点，右键 Debug 主脚本。练习向进程内的 FastAPI 发起 POST。真实统一聊天页由 UnifiedChatView.vue:241 发送同样的两个字段。" />
+            </outline>
+            <outline text="2  接收消息">
+              <outline text="backend/api/v1/unified_chat.py:395" />
+              <outline text="unified_chat_stream()" />
+              <outline text="观察  req.message, req.session_id" />
+              <outline text="预期  ('Redis 是什么？', 'intent_qa')" />
+              <outline text="FastAPI 已构造 UnifiedChatRequest，message 限 1–2000 个字符。此行返回 SSE 响应，服务器随后迭代 event_generator 才开始判断意图。" />
+            </outline>
+            <outline text="3  进入规则">
+              <outline text="backend/api/v1/unified_chat.py:317" />
+              <outline text="event_generator()" />
+              <outline text="观察  req.message" />
+              <outline text="预期  Redis 是什么？" />
+              <outline text="这里才开始识别用户意图。用 Step Into 进 _pre_filter，也可以在第 176 行打断点后按 Resume。" />
+            </outline>
+            <outline text="4  清洗文本">
+              <outline text="backend/api/v1/unified_chat.py:176" />
+              <outline text="_pre_filter()" />
+              <outline text="观察  t, t_lower" />
+              <outline text="预期  ('Redis 是什么？', 'redis 是什么')" />
+              <outline text="去掉首尾空白、转小写并去掉尾部标点。问候、感谢、告别用整句匹配，身份与功能询问用正则检查原文 t。" />
+            </outline>
+            <outline text="5  判断命中">
+              <outline text="backend/api/v1/unified_chat.py:318" />
+              <outline text="event_generator()" />
+              <outline text="观察  pre_reply is None" />
+              <outline text="预期  True · 没有命中模板" />
+              <outline text="pre_reply 没有可直接返回的文本。接下来第 324 行将原始请求交给 _llm_route，和第 176 行的清洗值区分开。" />
+            </outline>
+            <outline text="6  调用路由">
+              <outline text="backend/api/v1/unified_chat.py:324" />
+              <outline text="event_generator()" />
+              <outline text="观察  req.message, pre_reply" />
+              <outline text="预期  ('Redis 是什么？', None)" />
+              <outline text="执行到这里说明规则没命中。Step Into 进入 _llm_route，或在 257 行下断点后按 Resume。此时 decision 还没赋值，要等异步调用返回后再看。" />
+            </outline>
+          </outline>
+          <outline text="识别意图">
+            <outline text="7  选择模型">
+              <outline text="backend/api/v1/unified_chat.py:257" />
+              <outline text="_llm_route()" />
+              <outline text="观察  message" />
+              <outline text="预期  Redis 是什么？" />
+              <outline text="第 324 行调用 _llm_route。此处获取 intent 模型，temperature=0。练习只固定模型输出，提示词拼接、解析、分支判断都由项目执行。" />
+            </outline>
+            <outline text="8  路由提示词">
+              <outline text="backend/api/v1/unified_chat.py:258" />
+              <outline text="_llm_route()" />
+              <outline text="观察  _ROUTE_PROMPT.format(message=message).splitlines()[-1]" />
+              <outline text="预期  用户输入：Redis 是什么？" />
+              <outline text="看第 198–211 行的六种标签。把完整表达式 _ROUTE_PROMPT.format(message=message) 放入 Watches，就能看见拼好的提示词和 JSON 格式要求。" />
+            </outline>
+            <outline text="9  读取 JSON">
+              <outline text="backend/api/v1/unified_chat.py:262" />
+              <outline text="_llm_route()" />
+              <outline text="观察  raw" />
+              <outline text="预期  {&quot;label&quot;:&quot;qa&quot;,&quot;reason&quot;:&quot;技术知识问答&quot;}" />
+              <outline text="在执行这行之前只有 raw 字符串。Step Over 后再看 parsed 字典。固定返回让每次调试的结果可复现。" />
+            </outline>
+            <outline text="10  检查标签">
+              <outline text="backend/api/v1/unified_chat.py:266" />
+              <outline text="_llm_route()" />
+              <outline text="观察  label, reason" />
+              <outline text="预期  qa · 技术知识问答" />
+              <outline text="标签已去掉空白并转成小写。合法标签集合是 _VALID_LABELS。缺少 label 默认 qa，未知字符串会在第 268 行被改成 qa。" />
+            </outline>
+            <outline text="11  映射模式">
+              <outline text="backend/api/v1/unified_chat.py:277" />
+              <outline text="_llm_route()" />
+              <outline text="观察  label, _LABEL_TO_AGENT[label].value, _LABEL_TO_MODE[label].value" />
+              <outline text="预期  ('qa', 'qa', 'single')" />
+              <outline text="label 决定真实分支。single 说明请求只针对一个功能，是否进入业务图还要看后面的代码。" />
+            </outline>
+            <outline text="12  发送决策">
+              <outline text="backend/api/v1/unified_chat.py:327" />
+              <outline text="event_generator()" />
+              <outline text="观察  decision.label, decision.confidence, decision.execution_mode.value" />
+              <outline text="预期  ('qa', 0.85, 'single')" />
+              <outline text="routing_decision 事件供页面展示，0.85 是第 281 行写死的值。它既不会决定是否检索，也不会与检索阈值 0.75 比较。" />
+            </outline>
+          </outline>
+          <outline text="进入问答图">
+            <outline text="13  选择分支">
+              <outline text="backend/api/v1/unified_chat.py:340" />
+              <outline text="event_generator()" />
+              <outline text="观察  label" />
+              <outline text="预期  qa → 执行 QA 图" />
+              <outline text="本次会进入 _stream_qa_agent。它直接运行缓存的 QA 图，绕过普通问答接口 qa.py:70 和 Orchestrator.handle。" />
+            </outline>
+            <outline text="14  取 QA 图">
+              <outline text="backend/core/orchestrator.py:101" />
+              <outline text="_get_agent_graph()" />
+              <outline text="观察  agent_type.value, len(self._agent_graphs)" />
+              <outline text="预期  新进程里为 ('qa', 0)" />
+              <outline text="从 unified_chat.py:408 进入编排器的 _get_agent_graph。首次在第 104 行编译 QA 图，以后命中缓存便复用。" />
+            </outline>
+            <outline text="15  会话状态">
+              <outline text="backend/api/v1/unified_chat.py:427" />
+              <outline text="_stream_qa_agent()" />
+              <outline text="观察  config['configurable']['thread_id'], initial_state['course_id']" />
+              <outline text="预期  ('student_student1_session_intent_qa', None)" />
+              <outline text="thread_id 将学生与会话绑定。此处 PRECISE 只是占位，课程范围为空。循环会重复暂停，第一次看完即可关闭此断点。" />
+            </outline>
+            <outline text="16  内部分类">
+              <outline text="backend/agents/qa/nodes.py:280" />
+              <outline text="classify_query_node()" />
+              <outline text="观察  original_query" />
+              <outline text="预期  Redis 是什么？" />
+              <outline text="这一步已在 QA 内部。问题没有命中闲聊或“课程、作业”等专业关键词，交给 _determine_rag_strategy 选择查询方式。" />
+            </outline>
+            <outline text="17  读取策略">
+              <outline text="backend/agents/qa/nodes.py:191" />
+              <outline text="_determine_rag_strategy()" />
+              <outline text="观察  label" />
+              <outline text="预期  PRECISE" />
+              <outline text="第二次取 intent 模型读取的是检索策略。GENERAL 表示通用回答，PRECISE 直接检索，VAGUE 先生成假设文档，BROAD 先拆成多个查询。" />
+            </outline>
+            <outline text="18  条件边">
+              <outline text="backend/agents/qa/graph.py:30" />
+              <outline text="_route_by_query_type()" />
+              <outline text="观察  qt" />
+              <outline text="预期  PRECISE → retrieve" />
+              <outline text="看同一文件第 85–94 行的映射。外层 label=qa 选择业务，内层 qt=PRECISE 决定业务内下一节点。" />
+            </outline>
+          </outline>
+          <outline text="检索与返回">
+            <outline text="19  双路召回">
+              <outline text="backend/core/knowledge_base.py:222" />
+              <outline text="_hybrid_search()" />
+              <outline text="观察  len(query_embedding), len(query_sparse), filters" />
+              <outline text="预期  1024 维、3 项关键词，仅过滤租户 lab" />
+              <outline text="两路是稠密语义和稀疏关键词。当前请求没有 course_id。项目把 0.7 和 0.3 交给 Milvus，练习直接提供模拟融合候选。" />
+            </outline>
+            <outline text="20  精排分数">
+              <outline text="backend/core/reranker.py:48" />
+              <outline text="retrieve()" />
+              <outline text="观察  ranked[0].original_index, confidence" />
+              <outline text="预期  (1, 0.92)" />
+              <outline text="原来排第二的“缓存讲义”经过精排升到首位。真实排序代码使用模拟分数。工作线程到这里停住后继续即可回到图。" />
+            </outline>
+            <outline text="21  回答分支">
+              <outline text="backend/agents/qa/graph.py:44" />
+              <outline text="_route_by_confidence()" />
+              <outline text="观察  state['is_high_confidence'], state['confidence']" />
+              <outline text="预期  (True, 0.92)" />
+              <outline text="QA 节点根据 0.92 ≥ 0.75 选择 generate_rag。用于决策的分数来自精排，路由卡展示的 0.85 不参与。" />
+            </outline>
+            <outline text="22  逐字返回">
+              <outline text="backend/api/v1/unified_chat.py:439" />
+              <outline text="_stream_qa_agent()" />
+              <outline text="观察  node, chunk.content" />
+              <outline text="预期  首次为 ('generate_rag', 'R')" />
+              <outline text="流式事件只透传生成节点的文本。第 433 行还会发送 progress。观察前两个字后取消本行断点，避免每个字都停。" />
+            </outline>
+            <outline text="23  返回来源">
+              <outline text="backend/api/v1/unified_chat.py:458" />
+              <outline text="_stream_qa_agent()" />
+              <outline text="观察  answer_mode, confidence, sources" />
+              <outline text="预期  rag · 0.92 · 缓存讲义、Redis 入门、数据库概论" />
+              <outline text="从生成节点结束事件收集元数据，发送 meta。回到第 393 行发送 done，客户端再读取完整事件流。" />
+            </outline>
+            <outline text="24  核对事件">
+              <outline text="docs/learning/intent_lab.py:72" />
+              <outline text="run_intent()" />
+              <outline text="观察  route_model.call_count, roles, milvus.hybrid_search.call_count" />
+              <outline text="预期  (1, ['intent', 'qa'], 1)" />
+              <outline text="分别是外层取模型次数、QA 内部取模型顺序、混合检索次数。控制台合并连续同类事件后应看到 routing_decision → progress → token → meta → done。" />
+            </outline>
+          </outline>
+          <outline text="对照实验  在第 266 行停住，把 label 改为 'unknown' 再继续。观察第 268 行如何将它改为 qa。对比 intent_error，前者 JSON 合法，后者在解析时失败。" />
+        </outline>
+        <outline text="问候 · 规则命中">
+          <outline text="“你好！” → 直接回复模板">
+            <outline text="PyCharm 调试 docs/learning/debug_eduagent.py  ·  参数 intent_rule" />
+            <outline text="用进程内的 FastAPI 运行真实统一路由与 SSE。身份和外部服务模拟，未启动前端。本次没有执行任何 Agent 图。" />
+            <outline text="POST /api/v1/chat/stream · backend/api/v1/unified_chat.py:295" />
+            <outline text="事件  token → done" />
+          </outline>
+          <outline text="接收与预判">
+            <outline text="1  发送请求">
+              <outline text="docs/learning/intent_lab.py:63" />
+              <outline text="run_intent()" />
+              <outline text="观察  payload" />
+              <outline text="预期  message = “你好！” · session_id = intent_rule" />
+              <outline text="在第 63 行左侧打断点，右键 Debug 主脚本。练习向进程内的 FastAPI 发起 POST。真实统一聊天页由 UnifiedChatView.vue:241 发送同样的两个字段。" />
+            </outline>
+            <outline text="2  接收消息">
+              <outline text="backend/api/v1/unified_chat.py:395" />
+              <outline text="unified_chat_stream()" />
+              <outline text="观察  req.message, req.session_id" />
+              <outline text="预期  ('你好！', 'intent_rule')" />
+              <outline text="FastAPI 已构造 UnifiedChatRequest，message 限 1–2000 个字符。此行返回 SSE 响应，服务器随后迭代 event_generator 才开始判断意图。" />
+            </outline>
+            <outline text="3  进入规则">
+              <outline text="backend/api/v1/unified_chat.py:317" />
+              <outline text="event_generator()" />
+              <outline text="观察  req.message" />
+              <outline text="预期  你好！" />
+              <outline text="这里才开始识别用户意图。用 Step Into 进 _pre_filter，也可以在第 176 行打断点后按 Resume。" />
+            </outline>
+            <outline text="4  清洗文本">
+              <outline text="backend/api/v1/unified_chat.py:176" />
+              <outline text="_pre_filter()" />
+              <outline text="观察  t, t_lower" />
+              <outline text="预期  ('你好！', '你好')" />
+              <outline text="去掉首尾空白、转小写并去掉尾部标点。问候、感谢、告别用整句匹配，身份与功能询问用正则检查原文 t。" />
+            </outline>
+            <outline text="5  判断命中">
+              <outline text="backend/api/v1/unified_chat.py:318" />
+              <outline text="event_generator()" />
+              <outline text="观察  pre_reply is None" />
+              <outline text="预期  False · 命中问候模板" />
+              <outline text="此时 pre_reply 已经是完整回复。第 324 行不会运行，也不会创建路由卡片。" />
+            </outline>
+          </outline>
+          <outline text="模板直答">
+            <outline text="6  发送模板">
+              <outline text="backend/api/v1/unified_chat.py:319" />
+              <outline text="event_generator()" />
+              <outline text="观察  pre_reply[:18]" />
+              <outline text="预期  您好！我是 EduAgent AI " />
+              <outline text="一个 token 事件就能承载整段文本。这里发送预置回复，不会访问任何一个 Agent。" />
+            </outline>
+            <outline text="7  提前结束">
+              <outline text="backend/api/v1/unified_chat.py:320" />
+              <outline text="event_generator()" />
+              <outline text="观察  req.message" />
+              <outline text="预期  你好！" />
+              <outline text="随即推送 done 并 return。可在 257 行设一个对照断点，验证问候根本不取路由模型。" />
+            </outline>
+            <outline text="8  核对事件">
+              <outline text="docs/learning/intent_lab.py:72" />
+              <outline text="run_intent()" />
+              <outline text="观察  route_model.call_count, roles, milvus.hybrid_search.call_count" />
+              <outline text="预期  (0, [], 0)" />
+              <outline text="分别是外层取模型次数、QA 内部取模型顺序、混合检索次数。控制台合并连续同类事件后应看到 token → done。" />
+            </outline>
+          </outline>
+          <outline text="对照实验  换成 general，在问答专页入口中查看相同问候。那条路线绕过统一入口，仍会执行 QA 图。" />
+        </outline>
+        <outline text="简历 · resume">
+          <outline text="“帮我看看简历” → 引导上传 PDF">
+            <outline text="PyCharm 调试 docs/learning/debug_eduagent.py  ·  参数 intent_resume" />
+            <outline text="用进程内的 FastAPI 运行真实统一路由与 SSE。身份和外部服务模拟，未启动前端。本次没有执行任何 Agent 图。" />
+            <outline text="POST /api/v1/chat/stream · backend/api/v1/unified_chat.py:295" />
+            <outline text="事件  routing_decision → guidance → done" />
+          </outline>
+          <outline text="接收与预判">
+            <outline text="1  发送请求">
+              <outline text="docs/learning/intent_lab.py:63" />
+              <outline text="run_intent()" />
+              <outline text="观察  payload" />
+              <outline text="预期  message = “帮我看看简历” · session_id = intent_resume" />
+              <outline text="在第 63 行左侧打断点，右键 Debug 主脚本。练习向进程内的 FastAPI 发起 POST。真实统一聊天页由 UnifiedChatView.vue:241 发送同样的两个字段。" />
+            </outline>
+            <outline text="2  接收消息">
+              <outline text="backend/api/v1/unified_chat.py:395" />
+              <outline text="unified_chat_stream()" />
+              <outline text="观察  req.message, req.session_id" />
+              <outline text="预期  ('帮我看看简历', 'intent_resume')" />
+              <outline text="FastAPI 已构造 UnifiedChatRequest，message 限 1–2000 个字符。此行返回 SSE 响应，服务器随后迭代 event_generator 才开始判断意图。" />
+            </outline>
+            <outline text="3  进入规则">
+              <outline text="backend/api/v1/unified_chat.py:317" />
+              <outline text="event_generator()" />
+              <outline text="观察  req.message" />
+              <outline text="预期  帮我看看简历" />
+              <outline text="这里才开始识别用户意图。用 Step Into 进 _pre_filter，也可以在第 176 行打断点后按 Resume。" />
+            </outline>
+            <outline text="4  清洗文本">
+              <outline text="backend/api/v1/unified_chat.py:176" />
+              <outline text="_pre_filter()" />
+              <outline text="观察  t, t_lower" />
+              <outline text="预期  ('帮我看看简历', '帮我看看简历')" />
+              <outline text="去掉首尾空白、转小写并去掉尾部标点。问候、感谢、告别用整句匹配，身份与功能询问用正则检查原文 t。" />
+            </outline>
+            <outline text="5  判断命中">
+              <outline text="backend/api/v1/unified_chat.py:318" />
+              <outline text="event_generator()" />
+              <outline text="观察  pre_reply is None" />
+              <outline text="预期  True · 没有命中模板" />
+              <outline text="pre_reply 没有可直接返回的文本。接下来第 324 行将原始请求交给 _llm_route，和第 176 行的清洗值区分开。" />
+            </outline>
+            <outline text="6  调用路由">
+              <outline text="backend/api/v1/unified_chat.py:324" />
+              <outline text="event_generator()" />
+              <outline text="观察  req.message, pre_reply" />
+              <outline text="预期  ('帮我看看简历', None)" />
+              <outline text="执行到这里说明规则没命中。Step Into 进入 _llm_route，或在 257 行下断点后按 Resume。此时 decision 还没赋值，要等异步调用返回后再看。" />
+            </outline>
+          </outline>
+          <outline text="识别意图">
+            <outline text="7  选择模型">
+              <outline text="backend/api/v1/unified_chat.py:257" />
+              <outline text="_llm_route()" />
+              <outline text="观察  message" />
+              <outline text="预期  帮我看看简历" />
+              <outline text="第 324 行调用 _llm_route。此处获取 intent 模型，temperature=0。练习只固定模型输出，提示词拼接、解析、分支判断都由项目执行。" />
+            </outline>
+            <outline text="8  路由提示词">
+              <outline text="backend/api/v1/unified_chat.py:258" />
+              <outline text="_llm_route()" />
+              <outline text="观察  _ROUTE_PROMPT.format(message=message).splitlines()[-1]" />
+              <outline text="预期  用户输入：帮我看看简历" />
+              <outline text="看第 198–211 行的六种标签。把完整表达式 _ROUTE_PROMPT.format(message=message) 放入 Watches，就能看见拼好的提示词和 JSON 格式要求。" />
+            </outline>
+            <outline text="9  读取 JSON">
+              <outline text="backend/api/v1/unified_chat.py:262" />
+              <outline text="_llm_route()" />
+              <outline text="观察  raw" />
+              <outline text="预期  {&quot;label&quot;:&quot;resume&quot;,&quot;reason&quot;:&quot;需要审查简历&quot;}" />
+              <outline text="在执行这行之前只有 raw 字符串。Step Over 后再看 parsed 字典。固定返回让每次调试的结果可复现。" />
+            </outline>
+            <outline text="10  检查标签">
+              <outline text="backend/api/v1/unified_chat.py:266" />
+              <outline text="_llm_route()" />
+              <outline text="观察  label, reason" />
+              <outline text="预期  resume · 需要审查简历" />
+              <outline text="标签已去掉空白并转成小写。合法标签集合是 _VALID_LABELS。缺少 label 默认 qa，未知字符串会在第 268 行被改成 qa。" />
+            </outline>
+            <outline text="11  映射模式">
+              <outline text="backend/api/v1/unified_chat.py:277" />
+              <outline text="_llm_route()" />
+              <outline text="观察  label, _LABEL_TO_AGENT[label].value, _LABEL_TO_MODE[label].value" />
+              <outline text="预期  ('resume', 'resume', 'single')" />
+              <outline text="label 决定真实分支。single 说明请求只针对一个功能，是否进入业务图还要看后面的代码。" />
+            </outline>
+            <outline text="12  发送决策">
+              <outline text="backend/api/v1/unified_chat.py:327" />
+              <outline text="event_generator()" />
+              <outline text="观察  decision.label, decision.confidence, decision.execution_mode.value" />
+              <outline text="预期  ('resume', 0.85, 'single')" />
+              <outline text="routing_decision 事件供页面展示，0.85 是第 281 行写死的值。它既不会决定是否检索，也不会与检索阈值 0.75 比较。" />
+            </outline>
+          </outline>
+          <outline text="分发处理">
+            <outline text="13  选择分支">
+              <outline text="backend/api/v1/unified_chat.py:340" />
+              <outline text="event_generator()" />
+              <outline text="观察  label" />
+              <outline text="预期  resume → 引导上传 PDF" />
+              <outline text="统一聊天缺少文件或岗位信息。这里发 guidance 提供入口，用户在专页实际提交后才运行对应的图。" />
+            </outline>
+            <outline text="14  读取引导">
+              <outline text="backend/api/v1/unified_chat.py:347" />
+              <outline text="event_generator()" />
+              <outline text="观察  guidance['action_label'], guidance['action_url']" />
+              <outline text="预期  前往简历审查 · /resume" />
+              <outline text="第 43 行的 _GUIDANCE 定义引导卡。UnifiedChatView.vue:47–55 的按钮会跳转到 /resume。" />
+            </outline>
+            <outline text="15  结束请求">
+              <outline text="backend/api/v1/unified_chat.py:393" />
+              <outline text="event_generator()" />
+              <outline text="观察  decision.label, decision.execution_mode.value" />
+              <outline text="预期  ('resume', 'single')" />
+              <outline text="专页上传 PDF 才请求 /api/v1/resume/upload，进入 resume.py:120。练习可继续用 resume_full。" />
+            </outline>
+            <outline text="16  核对事件">
+              <outline text="docs/learning/intent_lab.py:72" />
+              <outline text="run_intent()" />
+              <outline text="观察  route_model.call_count, roles, milvus.hybrid_search.call_count" />
+              <outline text="预期  (1, [], 0)" />
+              <outline text="分别是外层取模型次数、QA 内部取模型顺序、混合检索次数。控制台合并连续同类事件后应看到 routing_decision → guidance → done。" />
+            </outline>
+          </outline>
+          <outline text="对照实验  观察第 347 行后点 Resume，确认不会命中业务图。再切换到四个 Agent 的对应路线，使用专用参数模拟表单提交。" />
+        </outline>
+        <outline text="批改 · exam">
+          <outline text="“帮我批改试卷” → 引导上传答卷">
+            <outline text="PyCharm 调试 docs/learning/debug_eduagent.py  ·  参数 intent_exam" />
+            <outline text="用进程内的 FastAPI 运行真实统一路由与 SSE。身份和外部服务模拟，未启动前端。本次没有执行任何 Agent 图。" />
+            <outline text="POST /api/v1/chat/stream · backend/api/v1/unified_chat.py:295" />
+            <outline text="事件  routing_decision → guidance → done" />
+          </outline>
+          <outline text="接收与预判">
+            <outline text="1  发送请求">
+              <outline text="docs/learning/intent_lab.py:63" />
+              <outline text="run_intent()" />
+              <outline text="观察  payload" />
+              <outline text="预期  message = “帮我批改试卷” · session_id = intent_exam" />
+              <outline text="在第 63 行左侧打断点，右键 Debug 主脚本。练习向进程内的 FastAPI 发起 POST。真实统一聊天页由 UnifiedChatView.vue:241 发送同样的两个字段。" />
+            </outline>
+            <outline text="2  接收消息">
+              <outline text="backend/api/v1/unified_chat.py:395" />
+              <outline text="unified_chat_stream()" />
+              <outline text="观察  req.message, req.session_id" />
+              <outline text="预期  ('帮我批改试卷', 'intent_exam')" />
+              <outline text="FastAPI 已构造 UnifiedChatRequest，message 限 1–2000 个字符。此行返回 SSE 响应，服务器随后迭代 event_generator 才开始判断意图。" />
+            </outline>
+            <outline text="3  进入规则">
+              <outline text="backend/api/v1/unified_chat.py:317" />
+              <outline text="event_generator()" />
+              <outline text="观察  req.message" />
+              <outline text="预期  帮我批改试卷" />
+              <outline text="这里才开始识别用户意图。用 Step Into 进 _pre_filter，也可以在第 176 行打断点后按 Resume。" />
+            </outline>
+            <outline text="4  清洗文本">
+              <outline text="backend/api/v1/unified_chat.py:176" />
+              <outline text="_pre_filter()" />
+              <outline text="观察  t, t_lower" />
+              <outline text="预期  ('帮我批改试卷', '帮我批改试卷')" />
+              <outline text="去掉首尾空白、转小写并去掉尾部标点。问候、感谢、告别用整句匹配，身份与功能询问用正则检查原文 t。" />
+            </outline>
+            <outline text="5  判断命中">
+              <outline text="backend/api/v1/unified_chat.py:318" />
+              <outline text="event_generator()" />
+              <outline text="观察  pre_reply is None" />
+              <outline text="预期  True · 没有命中模板" />
+              <outline text="pre_reply 没有可直接返回的文本。接下来第 324 行将原始请求交给 _llm_route，和第 176 行的清洗值区分开。" />
+            </outline>
+            <outline text="6  调用路由">
+              <outline text="backend/api/v1/unified_chat.py:324" />
+              <outline text="event_generator()" />
+              <outline text="观察  req.message, pre_reply" />
+              <outline text="预期  ('帮我批改试卷', None)" />
+              <outline text="执行到这里说明规则没命中。Step Into 进入 _llm_route，或在 257 行下断点后按 Resume。此时 decision 还没赋值，要等异步调用返回后再看。" />
+            </outline>
+          </outline>
+          <outline text="识别意图">
+            <outline text="7  选择模型">
+              <outline text="backend/api/v1/unified_chat.py:257" />
+              <outline text="_llm_route()" />
+              <outline text="观察  message" />
+              <outline text="预期  帮我批改试卷" />
+              <outline text="第 324 行调用 _llm_route。此处获取 intent 模型，temperature=0。练习只固定模型输出，提示词拼接、解析、分支判断都由项目执行。" />
+            </outline>
+            <outline text="8  路由提示词">
+              <outline text="backend/api/v1/unified_chat.py:258" />
+              <outline text="_llm_route()" />
+              <outline text="观察  _ROUTE_PROMPT.format(message=message).splitlines()[-1]" />
+              <outline text="预期  用户输入：帮我批改试卷" />
+              <outline text="看第 198–211 行的六种标签。把完整表达式 _ROUTE_PROMPT.format(message=message) 放入 Watches，就能看见拼好的提示词和 JSON 格式要求。" />
+            </outline>
+            <outline text="9  读取 JSON">
+              <outline text="backend/api/v1/unified_chat.py:262" />
+              <outline text="_llm_route()" />
+              <outline text="观察  raw" />
+              <outline text="预期  {&quot;label&quot;:&quot;exam&quot;,&quot;reason&quot;:&quot;需要批改试卷&quot;}" />
+              <outline text="在执行这行之前只有 raw 字符串。Step Over 后再看 parsed 字典。固定返回让每次调试的结果可复现。" />
+            </outline>
+            <outline text="10  检查标签">
+              <outline text="backend/api/v1/unified_chat.py:266" />
+              <outline text="_llm_route()" />
+              <outline text="观察  label, reason" />
+              <outline text="预期  exam · 需要批改试卷" />
+              <outline text="标签已去掉空白并转成小写。合法标签集合是 _VALID_LABELS。缺少 label 默认 qa，未知字符串会在第 268 行被改成 qa。" />
+            </outline>
+            <outline text="11  映射模式">
+              <outline text="backend/api/v1/unified_chat.py:277" />
+              <outline text="_llm_route()" />
+              <outline text="观察  label, _LABEL_TO_AGENT[label].value, _LABEL_TO_MODE[label].value" />
+              <outline text="预期  ('exam', 'exam', 'single')" />
+              <outline text="label 决定真实分支。single 说明请求只针对一个功能，是否进入业务图还要看后面的代码。" />
+            </outline>
+            <outline text="12  发送决策">
+              <outline text="backend/api/v1/unified_chat.py:327" />
+              <outline text="event_generator()" />
+              <outline text="观察  decision.label, decision.confidence, decision.execution_mode.value" />
+              <outline text="预期  ('exam', 0.85, 'single')" />
+              <outline text="routing_decision 事件供页面展示，0.85 是第 281 行写死的值。它既不会决定是否检索，也不会与检索阈值 0.75 比较。" />
+            </outline>
+          </outline>
+          <outline text="分发处理">
+            <outline text="13  选择分支">
+              <outline text="backend/api/v1/unified_chat.py:340" />
+              <outline text="event_generator()" />
+              <outline text="观察  label" />
+              <outline text="预期  exam → 引导上传答卷" />
+              <outline text="统一聊天缺少文件或岗位信息。这里发 guidance 提供入口，用户在专页实际提交后才运行对应的图。" />
+            </outline>
+            <outline text="14  读取引导">
+              <outline text="backend/api/v1/unified_chat.py:347" />
+              <outline text="event_generator()" />
+              <outline text="观察  guidance['action_label'], guidance['action_url']" />
+              <outline text="预期  前往试卷批改 · /exam" />
+              <outline text="第 43 行的 _GUIDANCE 定义引导卡。UnifiedChatView.vue:47–55 的按钮会跳转到 /exam。" />
+            </outline>
+            <outline text="15  结束请求">
+              <outline text="backend/api/v1/unified_chat.py:393" />
+              <outline text="event_generator()" />
+              <outline text="观察  decision.label, decision.execution_mode.value" />
+              <outline text="预期  ('exam', 'single')" />
+              <outline text="专页提交 Word 才请求 /api/v1/exam/submit，进入 exam.py:191。练习可继续用 exam_full。" />
+            </outline>
+            <outline text="16  核对事件">
+              <outline text="docs/learning/intent_lab.py:72" />
+              <outline text="run_intent()" />
+              <outline text="观察  route_model.call_count, roles, milvus.hybrid_search.call_count" />
+              <outline text="预期  (1, [], 0)" />
+              <outline text="分别是外层取模型次数、QA 内部取模型顺序、混合检索次数。控制台合并连续同类事件后应看到 routing_decision → guidance → done。" />
+            </outline>
+          </outline>
+          <outline text="对照实验  观察第 347 行后点 Resume，确认不会命中业务图。再切换到四个 Agent 的对应路线，使用专用参数模拟表单提交。" />
+        </outline>
+        <outline text="面试 · interview">
+          <outline text="“我要模拟面试” → 引导选择岗位">
+            <outline text="PyCharm 调试 docs/learning/debug_eduagent.py  ·  参数 intent_interview" />
+            <outline text="用进程内的 FastAPI 运行真实统一路由与 SSE。身份和外部服务模拟，未启动前端。本次没有执行任何 Agent 图。" />
+            <outline text="POST /api/v1/chat/stream · backend/api/v1/unified_chat.py:295" />
+            <outline text="事件  routing_decision → guidance → done" />
+          </outline>
+          <outline text="接收与预判">
+            <outline text="1  发送请求">
+              <outline text="docs/learning/intent_lab.py:63" />
+              <outline text="run_intent()" />
+              <outline text="观察  payload" />
+              <outline text="预期  message = “我要模拟面试” · session_id = intent_interview" />
+              <outline text="在第 63 行左侧打断点，右键 Debug 主脚本。练习向进程内的 FastAPI 发起 POST。真实统一聊天页由 UnifiedChatView.vue:241 发送同样的两个字段。" />
+            </outline>
+            <outline text="2  接收消息">
+              <outline text="backend/api/v1/unified_chat.py:395" />
+              <outline text="unified_chat_stream()" />
+              <outline text="观察  req.message, req.session_id" />
+              <outline text="预期  ('我要模拟面试', 'intent_interview')" />
+              <outline text="FastAPI 已构造 UnifiedChatRequest，message 限 1–2000 个字符。此行返回 SSE 响应，服务器随后迭代 event_generator 才开始判断意图。" />
+            </outline>
+            <outline text="3  进入规则">
+              <outline text="backend/api/v1/unified_chat.py:317" />
+              <outline text="event_generator()" />
+              <outline text="观察  req.message" />
+              <outline text="预期  我要模拟面试" />
+              <outline text="这里才开始识别用户意图。用 Step Into 进 _pre_filter，也可以在第 176 行打断点后按 Resume。" />
+            </outline>
+            <outline text="4  清洗文本">
+              <outline text="backend/api/v1/unified_chat.py:176" />
+              <outline text="_pre_filter()" />
+              <outline text="观察  t, t_lower" />
+              <outline text="预期  ('我要模拟面试', '我要模拟面试')" />
+              <outline text="去掉首尾空白、转小写并去掉尾部标点。问候、感谢、告别用整句匹配，身份与功能询问用正则检查原文 t。" />
+            </outline>
+            <outline text="5  判断命中">
+              <outline text="backend/api/v1/unified_chat.py:318" />
+              <outline text="event_generator()" />
+              <outline text="观察  pre_reply is None" />
+              <outline text="预期  True · 没有命中模板" />
+              <outline text="pre_reply 没有可直接返回的文本。接下来第 324 行将原始请求交给 _llm_route，和第 176 行的清洗值区分开。" />
+            </outline>
+            <outline text="6  调用路由">
+              <outline text="backend/api/v1/unified_chat.py:324" />
+              <outline text="event_generator()" />
+              <outline text="观察  req.message, pre_reply" />
+              <outline text="预期  ('我要模拟面试', None)" />
+              <outline text="执行到这里说明规则没命中。Step Into 进入 _llm_route，或在 257 行下断点后按 Resume。此时 decision 还没赋值，要等异步调用返回后再看。" />
+            </outline>
+          </outline>
+          <outline text="识别意图">
+            <outline text="7  选择模型">
+              <outline text="backend/api/v1/unified_chat.py:257" />
+              <outline text="_llm_route()" />
+              <outline text="观察  message" />
+              <outline text="预期  我要模拟面试" />
+              <outline text="第 324 行调用 _llm_route。此处获取 intent 模型，temperature=0。练习只固定模型输出，提示词拼接、解析、分支判断都由项目执行。" />
+            </outline>
+            <outline text="8  路由提示词">
+              <outline text="backend/api/v1/unified_chat.py:258" />
+              <outline text="_llm_route()" />
+              <outline text="观察  _ROUTE_PROMPT.format(message=message).splitlines()[-1]" />
+              <outline text="预期  用户输入：我要模拟面试" />
+              <outline text="看第 198–211 行的六种标签。把完整表达式 _ROUTE_PROMPT.format(message=message) 放入 Watches，就能看见拼好的提示词和 JSON 格式要求。" />
+            </outline>
+            <outline text="9  读取 JSON">
+              <outline text="backend/api/v1/unified_chat.py:262" />
+              <outline text="_llm_route()" />
+              <outline text="观察  raw" />
+              <outline text="预期  {&quot;label&quot;:&quot;interview&quot;,&quot;reason&quot;:&quot;需要模拟面试&quot;}" />
+              <outline text="在执行这行之前只有 raw 字符串。Step Over 后再看 parsed 字典。固定返回让每次调试的结果可复现。" />
+            </outline>
+            <outline text="10  检查标签">
+              <outline text="backend/api/v1/unified_chat.py:266" />
+              <outline text="_llm_route()" />
+              <outline text="观察  label, reason" />
+              <outline text="预期  interview · 需要模拟面试" />
+              <outline text="标签已去掉空白并转成小写。合法标签集合是 _VALID_LABELS。缺少 label 默认 qa，未知字符串会在第 268 行被改成 qa。" />
+            </outline>
+            <outline text="11  映射模式">
+              <outline text="backend/api/v1/unified_chat.py:277" />
+              <outline text="_llm_route()" />
+              <outline text="观察  label, _LABEL_TO_AGENT[label].value, _LABEL_TO_MODE[label].value" />
+              <outline text="预期  ('interview', 'interview', 'single')" />
+              <outline text="label 决定真实分支。single 说明请求只针对一个功能，是否进入业务图还要看后面的代码。" />
+            </outline>
+            <outline text="12  发送决策">
+              <outline text="backend/api/v1/unified_chat.py:327" />
+              <outline text="event_generator()" />
+              <outline text="观察  decision.label, decision.confidence, decision.execution_mode.value" />
+              <outline text="预期  ('interview', 0.85, 'single')" />
+              <outline text="routing_decision 事件供页面展示，0.85 是第 281 行写死的值。它既不会决定是否检索，也不会与检索阈值 0.75 比较。" />
+            </outline>
+          </outline>
+          <outline text="分发处理">
+            <outline text="13  选择分支">
+              <outline text="backend/api/v1/unified_chat.py:340" />
+              <outline text="event_generator()" />
+              <outline text="观察  label" />
+              <outline text="预期  interview → 引导选择岗位" />
+              <outline text="统一聊天缺少文件或岗位信息。这里发 guidance 提供入口，用户在专页实际提交后才运行对应的图。" />
+            </outline>
+            <outline text="14  读取引导">
+              <outline text="backend/api/v1/unified_chat.py:347" />
+              <outline text="event_generator()" />
+              <outline text="观察  guidance['action_label'], guidance['action_url']" />
+              <outline text="预期  前往模拟面试 · /interview" />
+              <outline text="第 43 行的 _GUIDANCE 定义引导卡。UnifiedChatView.vue:47–55 的按钮会跳转到 /interview。" />
+            </outline>
+            <outline text="15  结束请求">
+              <outline text="backend/api/v1/unified_chat.py:393" />
+              <outline text="event_generator()" />
+              <outline text="观察  decision.label, decision.execution_mode.value" />
+              <outline text="预期  ('interview', 'single')" />
+              <outline text="选好岗位后请求 /api/v1/interview/sessions，进入 interview.py:98。练习可继续用 interview_full。" />
+            </outline>
+            <outline text="16  核对事件">
+              <outline text="docs/learning/intent_lab.py:72" />
+              <outline text="run_intent()" />
+              <outline text="观察  route_model.call_count, roles, milvus.hybrid_search.call_count" />
+              <outline text="预期  (1, [], 0)" />
+              <outline text="分别是外层取模型次数、QA 内部取模型顺序、混合检索次数。控制台合并连续同类事件后应看到 routing_decision → guidance → done。" />
+            </outline>
+          </outline>
+          <outline text="对照实验  观察第 347 行后点 Resume，确认不会命中业务图。再切换到四个 Agent 的对应路线，使用专用参数模拟表单提交。" />
+        </outline>
+        <outline text="求职计划 · multi_agent">
+          <outline text="“先改简历，再练面试” → 展示两步计划">
+            <outline text="PyCharm 调试 docs/learning/debug_eduagent.py  ·  参数 intent_plan" />
+            <outline text="用进程内的 FastAPI 运行真实统一路由与 SSE。身份和外部服务模拟，未启动前端。本次没有执行任何 Agent 图。" />
+            <outline text="POST /api/v1/chat/stream · backend/api/v1/unified_chat.py:295" />
+            <outline text="事件  routing_decision → pipeline_plan → done" />
+          </outline>
+          <outline text="接收与预判">
+            <outline text="1  发送请求">
+              <outline text="docs/learning/intent_lab.py:63" />
+              <outline text="run_intent()" />
+              <outline text="观察  payload" />
+              <outline text="预期  message = “先改简历，再练面试” · session_id = intent_plan" />
+              <outline text="在第 63 行左侧打断点，右键 Debug 主脚本。练习向进程内的 FastAPI 发起 POST。真实统一聊天页由 UnifiedChatView.vue:241 发送同样的两个字段。" />
+            </outline>
+            <outline text="2  接收消息">
+              <outline text="backend/api/v1/unified_chat.py:395" />
+              <outline text="unified_chat_stream()" />
+              <outline text="观察  req.message, req.session_id" />
+              <outline text="预期  ('先改简历，再练面试', 'intent_plan')" />
+              <outline text="FastAPI 已构造 UnifiedChatRequest，message 限 1–2000 个字符。此行返回 SSE 响应，服务器随后迭代 event_generator 才开始判断意图。" />
+            </outline>
+            <outline text="3  进入规则">
+              <outline text="backend/api/v1/unified_chat.py:317" />
+              <outline text="event_generator()" />
+              <outline text="观察  req.message" />
+              <outline text="预期  先改简历，再练面试" />
+              <outline text="这里才开始识别用户意图。用 Step Into 进 _pre_filter，也可以在第 176 行打断点后按 Resume。" />
+            </outline>
+            <outline text="4  清洗文本">
+              <outline text="backend/api/v1/unified_chat.py:176" />
+              <outline text="_pre_filter()" />
+              <outline text="观察  t, t_lower" />
+              <outline text="预期  ('先改简历，再练面试', '先改简历，再练面试')" />
+              <outline text="去掉首尾空白、转小写并去掉尾部标点。问候、感谢、告别用整句匹配，身份与功能询问用正则检查原文 t。" />
+            </outline>
+            <outline text="5  判断命中">
+              <outline text="backend/api/v1/unified_chat.py:318" />
+              <outline text="event_generator()" />
+              <outline text="观察  pre_reply is None" />
+              <outline text="预期  True · 没有命中模板" />
+              <outline text="pre_reply 没有可直接返回的文本。接下来第 324 行将原始请求交给 _llm_route，和第 176 行的清洗值区分开。" />
+            </outline>
+            <outline text="6  调用路由">
+              <outline text="backend/api/v1/unified_chat.py:324" />
+              <outline text="event_generator()" />
+              <outline text="观察  req.message, pre_reply" />
+              <outline text="预期  ('先改简历，再练面试', None)" />
+              <outline text="执行到这里说明规则没命中。Step Into 进入 _llm_route，或在 257 行下断点后按 Resume。此时 decision 还没赋值，要等异步调用返回后再看。" />
+            </outline>
+          </outline>
+          <outline text="识别意图">
+            <outline text="7  选择模型">
+              <outline text="backend/api/v1/unified_chat.py:257" />
+              <outline text="_llm_route()" />
+              <outline text="观察  message" />
+              <outline text="预期  先改简历，再练面试" />
+              <outline text="第 324 行调用 _llm_route。此处获取 intent 模型，temperature=0。练习只固定模型输出，提示词拼接、解析、分支判断都由项目执行。" />
+            </outline>
+            <outline text="8  路由提示词">
+              <outline text="backend/api/v1/unified_chat.py:258" />
+              <outline text="_llm_route()" />
+              <outline text="观察  _ROUTE_PROMPT.format(message=message).splitlines()[-1]" />
+              <outline text="预期  用户输入：先改简历，再练面试" />
+              <outline text="看第 198–211 行的六种标签。把完整表达式 _ROUTE_PROMPT.format(message=message) 放入 Watches，就能看见拼好的提示词和 JSON 格式要求。" />
+            </outline>
+            <outline text="9  读取 JSON">
+              <outline text="backend/api/v1/unified_chat.py:262" />
+              <outline text="_llm_route()" />
+              <outline text="观察  raw" />
+              <outline text="预期  {&quot;label&quot;:&quot;multi_agent&quot;,&quot;reason&quot;:&quot;同时需要简历审查和模拟面试&quot;}" />
+              <outline text="在执行这行之前只有 raw 字符串。Step Over 后再看 parsed 字典。固定返回让每次调试的结果可复现。" />
+            </outline>
+            <outline text="10  检查标签">
+              <outline text="backend/api/v1/unified_chat.py:266" />
+              <outline text="_llm_route()" />
+              <outline text="观察  label, reason" />
+              <outline text="预期  multi_agent · 同时需要简历审查和模拟面试" />
+              <outline text="标签已去掉空白并转成小写。合法标签集合是 _VALID_LABELS。缺少 label 默认 qa，未知字符串会在第 268 行被改成 qa。" />
+            </outline>
+            <outline text="11  映射模式">
+              <outline text="backend/api/v1/unified_chat.py:277" />
+              <outline text="_llm_route()" />
+              <outline text="观察  label, _LABEL_TO_AGENT[label].value, _LABEL_TO_MODE[label].value" />
+              <outline text="预期  ('multi_agent', 'qa', 'pipeline')" />
+              <outline text="multi_agent 和 clarify 都借用 qa 作为 agent_type 占位。真正的分发依据是 label，前端还可以查看 execution_mode。" />
+            </outline>
+            <outline text="12  发送决策">
+              <outline text="backend/api/v1/unified_chat.py:327" />
+              <outline text="event_generator()" />
+              <outline text="观察  decision.label, decision.confidence, decision.execution_mode.value" />
+              <outline text="预期  ('multi_agent', 0.85, 'pipeline')" />
+              <outline text="routing_decision 事件供页面展示，0.85 是第 281 行写死的值。它既不会决定是否检索，也不会与检索阈值 0.75 比较。" />
+            </outline>
+          </outline>
+          <outline text="分发处理">
+            <outline text="13  选择分支">
+              <outline text="backend/api/v1/unified_chat.py:340" />
+              <outline text="event_generator()" />
+              <outline text="观察  label" />
+              <outline text="预期  multi_agent → 展示两步计划" />
+              <outline text="接下来检查 multi_agent 或进入兜底追问。agent_type 虽为 qa，这里不会运行 QA 图。" />
+            </outline>
+            <outline text="14  返回计划">
+              <outline text="backend/api/v1/unified_chat.py:356" />
+              <outline text="event_generator()" />
+              <outline text="观察  decision.label, decision.agent_type.value" />
+              <outline text="预期  ('multi_agent', 'qa')" />
+              <outline text="这里构造 pipeline_plan，包含简历审查和模拟面试两个入口。当前请求不会自动执行这两张图。" />
+            </outline>
+            <outline text="15  结束请求">
+              <outline text="backend/api/v1/unified_chat.py:393" />
+              <outline text="event_generator()" />
+              <outline text="观察  decision.execution_mode.value" />
+              <outline text="预期  pipeline" />
+              <outline text="计划卡里的两个按钮分别跳到 /resume 和 /interview。独立的 pipeline 练习才会演示 59 分与 60 分的边界。" />
+            </outline>
+            <outline text="16  核对事件">
+              <outline text="docs/learning/intent_lab.py:72" />
+              <outline text="run_intent()" />
+              <outline text="观察  route_model.call_count, roles, milvus.hybrid_search.call_count" />
+              <outline text="预期  (1, [], 0)" />
+              <outline text="分别是外层取模型次数、QA 内部取模型顺序、混合检索次数。控制台合并连续同类事件后应看到 routing_decision → pipeline_plan → done。" />
+            </outline>
+          </outline>
+          <outline text="对照实验  在第 266 行停住，把 label 改为 'unknown' 再继续。观察第 268 行如何将它改为 qa。对比 intent_error，前者 JSON 合法，后者在解析时失败。" />
+        </outline>
+        <outline text="澄清 · clarify">
+          <outline text="“帮我弄一下” → 追问具体需求">
+            <outline text="PyCharm 调试 docs/learning/debug_eduagent.py  ·  参数 intent_clarify" />
+            <outline text="用进程内的 FastAPI 运行真实统一路由与 SSE。身份和外部服务模拟，未启动前端。本次没有执行任何 Agent 图。" />
+            <outline text="POST /api/v1/chat/stream · backend/api/v1/unified_chat.py:295" />
+            <outline text="事件  routing_decision → guidance → done" />
+          </outline>
+          <outline text="接收与预判">
+            <outline text="1  发送请求">
+              <outline text="docs/learning/intent_lab.py:63" />
+              <outline text="run_intent()" />
+              <outline text="观察  payload" />
+              <outline text="预期  message = “帮我弄一下” · session_id = intent_clarify" />
+              <outline text="在第 63 行左侧打断点，右键 Debug 主脚本。练习向进程内的 FastAPI 发起 POST。真实统一聊天页由 UnifiedChatView.vue:241 发送同样的两个字段。" />
+            </outline>
+            <outline text="2  接收消息">
+              <outline text="backend/api/v1/unified_chat.py:395" />
+              <outline text="unified_chat_stream()" />
+              <outline text="观察  req.message, req.session_id" />
+              <outline text="预期  ('帮我弄一下', 'intent_clarify')" />
+              <outline text="FastAPI 已构造 UnifiedChatRequest，message 限 1–2000 个字符。此行返回 SSE 响应，服务器随后迭代 event_generator 才开始判断意图。" />
+            </outline>
+            <outline text="3  进入规则">
+              <outline text="backend/api/v1/unified_chat.py:317" />
+              <outline text="event_generator()" />
+              <outline text="观察  req.message" />
+              <outline text="预期  帮我弄一下" />
+              <outline text="这里才开始识别用户意图。用 Step Into 进 _pre_filter，也可以在第 176 行打断点后按 Resume。" />
+            </outline>
+            <outline text="4  清洗文本">
+              <outline text="backend/api/v1/unified_chat.py:176" />
+              <outline text="_pre_filter()" />
+              <outline text="观察  t, t_lower" />
+              <outline text="预期  ('帮我弄一下', '帮我弄一下')" />
+              <outline text="去掉首尾空白、转小写并去掉尾部标点。问候、感谢、告别用整句匹配，身份与功能询问用正则检查原文 t。" />
+            </outline>
+            <outline text="5  判断命中">
+              <outline text="backend/api/v1/unified_chat.py:318" />
+              <outline text="event_generator()" />
+              <outline text="观察  pre_reply is None" />
+              <outline text="预期  True · 没有命中模板" />
+              <outline text="pre_reply 没有可直接返回的文本。接下来第 324 行将原始请求交给 _llm_route，和第 176 行的清洗值区分开。" />
+            </outline>
+            <outline text="6  调用路由">
+              <outline text="backend/api/v1/unified_chat.py:324" />
+              <outline text="event_generator()" />
+              <outline text="观察  req.message, pre_reply" />
+              <outline text="预期  ('帮我弄一下', None)" />
+              <outline text="执行到这里说明规则没命中。Step Into 进入 _llm_route，或在 257 行下断点后按 Resume。此时 decision 还没赋值，要等异步调用返回后再看。" />
+            </outline>
+          </outline>
+          <outline text="识别意图">
+            <outline text="7  选择模型">
+              <outline text="backend/api/v1/unified_chat.py:257" />
+              <outline text="_llm_route()" />
+              <outline text="观察  message" />
+              <outline text="预期  帮我弄一下" />
+              <outline text="第 324 行调用 _llm_route。此处获取 intent 模型，temperature=0。练习只固定模型输出，提示词拼接、解析、分支判断都由项目执行。" />
+            </outline>
+            <outline text="8  路由提示词">
+              <outline text="backend/api/v1/unified_chat.py:258" />
+              <outline text="_llm_route()" />
+              <outline text="观察  _ROUTE_PROMPT.format(message=message).splitlines()[-1]" />
+              <outline text="预期  用户输入：帮我弄一下" />
+              <outline text="看第 198–211 行的六种标签。把完整表达式 _ROUTE_PROMPT.format(message=message) 放入 Watches，就能看见拼好的提示词和 JSON 格式要求。" />
+            </outline>
+            <outline text="9  读取 JSON">
+              <outline text="backend/api/v1/unified_chat.py:262" />
+              <outline text="_llm_route()" />
+              <outline text="观察  raw" />
+              <outline text="预期  {&quot;label&quot;:&quot;clarify&quot;,&quot;reason&quot;:&quot;需求不明确&quot;}" />
+              <outline text="在执行这行之前只有 raw 字符串。Step Over 后再看 parsed 字典。固定返回让每次调试的结果可复现。" />
+            </outline>
+            <outline text="10  检查标签">
+              <outline text="backend/api/v1/unified_chat.py:266" />
+              <outline text="_llm_route()" />
+              <outline text="观察  label, reason" />
+              <outline text="预期  clarify · 需求不明确" />
+              <outline text="标签已去掉空白并转成小写。合法标签集合是 _VALID_LABELS。缺少 label 默认 qa，未知字符串会在第 268 行被改成 qa。" />
+            </outline>
+            <outline text="11  映射模式">
+              <outline text="backend/api/v1/unified_chat.py:277" />
+              <outline text="_llm_route()" />
+              <outline text="观察  label, _LABEL_TO_AGENT[label].value, _LABEL_TO_MODE[label].value" />
+              <outline text="预期  ('clarify', 'qa', 'clarify')" />
+              <outline text="multi_agent 和 clarify 都借用 qa 作为 agent_type 占位。真正的分发依据是 label，前端还可以查看 execution_mode。" />
+            </outline>
+            <outline text="12  发送决策">
+              <outline text="backend/api/v1/unified_chat.py:327" />
+              <outline text="event_generator()" />
+              <outline text="观察  decision.label, decision.confidence, decision.execution_mode.value" />
+              <outline text="预期  ('clarify', 0.85, 'clarify')" />
+              <outline text="routing_decision 事件供页面展示，0.85 是第 281 行写死的值。它既不会决定是否检索，也不会与检索阈值 0.75 比较。" />
+            </outline>
+          </outline>
+          <outline text="分发处理">
+            <outline text="13  选择分支">
+              <outline text="backend/api/v1/unified_chat.py:340" />
+              <outline text="event_generator()" />
+              <outline text="观察  label" />
+              <outline text="预期  clarify → 追问具体需求" />
+              <outline text="接下来检查 multi_agent 或进入兜底追问。agent_type 虽为 qa，这里不会运行 QA 图。" />
+            </outline>
+            <outline text="14  生成追问">
+              <outline text="backend/api/v1/unified_chat.py:385" />
+              <outline text="event_generator()" />
+              <outline text="观察  decision.execution_mode.value" />
+              <outline text="预期  clarify" />
+              <outline text="追问通过 guidance 返回，action_label 和 action_url 都为空，因此页面没有跳转按钮。" />
+            </outline>
+            <outline text="15  结束请求">
+              <outline text="backend/api/v1/unified_chat.py:393" />
+              <outline text="event_generator()" />
+              <outline text="观察  decision.label" />
+              <outline text="预期  clarify" />
+              <outline text="本次到这里结束。用户补充信息后会发起下一次请求。路由模型的提示词只包含本次 message。" />
+            </outline>
+            <outline text="16  核对事件">
+              <outline text="docs/learning/intent_lab.py:72" />
+              <outline text="run_intent()" />
+              <outline text="观察  route_model.call_count, roles, milvus.hybrid_search.call_count" />
+              <outline text="预期  (1, [], 0)" />
+              <outline text="分别是外层取模型次数、QA 内部取模型顺序、混合检索次数。控制台合并连续同类事件后应看到 routing_decision → guidance → done。" />
+            </outline>
+          </outline>
+          <outline text="对照实验  在第 266 行停住，把 label 改为 'unknown' 再继续。观察第 268 行如何将它改为 qa。对比 intent_error，前者 JSON 合法，后者在解析时失败。" />
+        </outline>
+        <outline text="解析异常 · qa">
+          <outline text="“Redis 是什么？” → 降级到 QA">
+            <outline text="PyCharm 调试 docs/learning/debug_eduagent.py  ·  参数 intent_error" />
+            <outline text="用进程内的 FastAPI 运行真实统一路由与 SSE。身份和外部服务模拟，未启动前端。本例继续运行真实 QA 图与检索客户端。" />
+            <outline text="POST /api/v1/chat/stream · backend/api/v1/unified_chat.py:295" />
+            <outline text="事件  routing_decision → progress → token → meta → done" />
+          </outline>
+          <outline text="接收与预判">
+            <outline text="1  发送请求">
+              <outline text="docs/learning/intent_lab.py:63" />
+              <outline text="run_intent()" />
+              <outline text="观察  payload" />
+              <outline text="预期  message = “Redis 是什么？” · session_id = intent_error" />
+              <outline text="在第 63 行左侧打断点，右键 Debug 主脚本。练习向进程内的 FastAPI 发起 POST。真实统一聊天页由 UnifiedChatView.vue:241 发送同样的两个字段。" />
+            </outline>
+            <outline text="2  接收消息">
+              <outline text="backend/api/v1/unified_chat.py:395" />
+              <outline text="unified_chat_stream()" />
+              <outline text="观察  req.message, req.session_id" />
+              <outline text="预期  ('Redis 是什么？', 'intent_error')" />
+              <outline text="FastAPI 已构造 UnifiedChatRequest，message 限 1–2000 个字符。此行返回 SSE 响应，服务器随后迭代 event_generator 才开始判断意图。" />
+            </outline>
+            <outline text="3  进入规则">
+              <outline text="backend/api/v1/unified_chat.py:317" />
+              <outline text="event_generator()" />
+              <outline text="观察  req.message" />
+              <outline text="预期  Redis 是什么？" />
+              <outline text="这里才开始识别用户意图。用 Step Into 进 _pre_filter，也可以在第 176 行打断点后按 Resume。" />
+            </outline>
+            <outline text="4  清洗文本">
+              <outline text="backend/api/v1/unified_chat.py:176" />
+              <outline text="_pre_filter()" />
+              <outline text="观察  t, t_lower" />
+              <outline text="预期  ('Redis 是什么？', 'redis 是什么')" />
+              <outline text="去掉首尾空白、转小写并去掉尾部标点。问候、感谢、告别用整句匹配，身份与功能询问用正则检查原文 t。" />
+            </outline>
+            <outline text="5  判断命中">
+              <outline text="backend/api/v1/unified_chat.py:318" />
+              <outline text="event_generator()" />
+              <outline text="观察  pre_reply is None" />
+              <outline text="预期  True · 没有命中模板" />
+              <outline text="pre_reply 没有可直接返回的文本。接下来第 324 行将原始请求交给 _llm_route，和第 176 行的清洗值区分开。" />
+            </outline>
+            <outline text="6  调用路由">
+              <outline text="backend/api/v1/unified_chat.py:324" />
+              <outline text="event_generator()" />
+              <outline text="观察  req.message, pre_reply" />
+              <outline text="预期  ('Redis 是什么？', None)" />
+              <outline text="执行到这里说明规则没命中。Step Into 进入 _llm_route，或在 257 行下断点后按 Resume。此时 decision 还没赋值，要等异步调用返回后再看。" />
+            </outline>
+          </outline>
+          <outline text="识别意图">
+            <outline text="7  选择模型">
+              <outline text="backend/api/v1/unified_chat.py:257" />
+              <outline text="_llm_route()" />
+              <outline text="观察  message" />
+              <outline text="预期  Redis 是什么？" />
+              <outline text="第 324 行调用 _llm_route。此处获取 intent 模型，temperature=0。练习只固定模型输出，提示词拼接、解析、分支判断都由项目执行。" />
+            </outline>
+            <outline text="8  路由提示词">
+              <outline text="backend/api/v1/unified_chat.py:258" />
+              <outline text="_llm_route()" />
+              <outline text="观察  _ROUTE_PROMPT.format(message=message).splitlines()[-1]" />
+              <outline text="预期  用户输入：Redis 是什么？" />
+              <outline text="看第 198–211 行的六种标签。把完整表达式 _ROUTE_PROMPT.format(message=message) 放入 Watches，就能看见拼好的提示词和 JSON 格式要求。" />
+            </outline>
+            <outline text="9  读取 JSON">
+              <outline text="backend/api/v1/unified_chat.py:262" />
+              <outline text="_llm_route()" />
+              <outline text="观察  raw" />
+              <outline text="预期  {　（截断的 JSON）" />
+              <outline text="单步执行 json.loads 会抛出 JSONDecodeError。下一处看第 273 行，异常被捕获。" />
+            </outline>
+            <outline text="10  捕获异常">
+              <outline text="backend/api/v1/unified_chat.py:273" />
+              <outline text="_llm_route()" />
+              <outline text="观察  type(e).__name__" />
+              <outline text="预期  JSONDecodeError" />
+              <outline text="异常分支把 label 设成 qa，并重写 reason。与第 266 行的未知标签分支不同，这里连 JSON 都没解析成功。" />
+            </outline>
+            <outline text="11  映射模式">
+              <outline text="backend/api/v1/unified_chat.py:277" />
+              <outline text="_llm_route()" />
+              <outline text="观察  label, _LABEL_TO_AGENT[label].value, _LABEL_TO_MODE[label].value" />
+              <outline text="预期  ('qa', 'qa', 'single')" />
+              <outline text="label 决定真实分支。single 说明请求只针对一个功能，是否进入业务图还要看后面的代码。" />
+            </outline>
+            <outline text="12  发送决策">
+              <outline text="backend/api/v1/unified_chat.py:327" />
+              <outline text="event_generator()" />
+              <outline text="观察  decision.label, decision.confidence, decision.execution_mode.value" />
+              <outline text="预期  ('qa', 0.85, 'single')" />
+              <outline text="routing_decision 事件供页面展示，0.85 是第 281 行写死的值。它既不会决定是否检索，也不会与检索阈值 0.75 比较。" />
+            </outline>
+          </outline>
+          <outline text="进入问答图">
+            <outline text="13  选择分支">
+              <outline text="backend/api/v1/unified_chat.py:340" />
+              <outline text="event_generator()" />
+              <outline text="观察  label" />
+              <outline text="预期  qa → 降级到 QA" />
+              <outline text="本次会进入 _stream_qa_agent。它直接运行缓存的 QA 图，绕过普通问答接口 qa.py:70 和 Orchestrator.handle。" />
+            </outline>
+            <outline text="14  取 QA 图">
+              <outline text="backend/core/orchestrator.py:101" />
+              <outline text="_get_agent_graph()" />
+              <outline text="观察  agent_type.value, len(self._agent_graphs)" />
+              <outline text="预期  新进程里为 ('qa', 0)" />
+              <outline text="从 unified_chat.py:408 进入编排器的 _get_agent_graph。首次在第 104 行编译 QA 图，以后命中缓存便复用。" />
+            </outline>
+            <outline text="15  会话状态">
+              <outline text="backend/api/v1/unified_chat.py:427" />
+              <outline text="_stream_qa_agent()" />
+              <outline text="观察  config['configurable']['thread_id'], initial_state['course_id']" />
+              <outline text="预期  ('student_student1_session_intent_error', None)" />
+              <outline text="thread_id 将学生与会话绑定。此处 PRECISE 只是占位，课程范围为空。循环会重复暂停，第一次看完即可关闭此断点。" />
+            </outline>
+            <outline text="16  内部分类">
+              <outline text="backend/agents/qa/nodes.py:280" />
+              <outline text="classify_query_node()" />
+              <outline text="观察  original_query" />
+              <outline text="预期  Redis 是什么？" />
+              <outline text="这一步已在 QA 内部。问题没有命中闲聊或“课程、作业”等专业关键词，交给 _determine_rag_strategy 选择查询方式。" />
+            </outline>
+            <outline text="17  读取策略">
+              <outline text="backend/agents/qa/nodes.py:191" />
+              <outline text="_determine_rag_strategy()" />
+              <outline text="观察  label" />
+              <outline text="预期  PRECISE" />
+              <outline text="第二次取 intent 模型读取的是检索策略。GENERAL 表示通用回答，PRECISE 直接检索，VAGUE 先生成假设文档，BROAD 先拆成多个查询。" />
+            </outline>
+            <outline text="18  条件边">
+              <outline text="backend/agents/qa/graph.py:30" />
+              <outline text="_route_by_query_type()" />
+              <outline text="观察  qt" />
+              <outline text="预期  PRECISE → retrieve" />
+              <outline text="看同一文件第 85–94 行的映射。外层 label=qa 选择业务，内层 qt=PRECISE 决定业务内下一节点。" />
+            </outline>
+          </outline>
+          <outline text="检索与返回">
+            <outline text="19  双路召回">
+              <outline text="backend/core/knowledge_base.py:222" />
+              <outline text="_hybrid_search()" />
+              <outline text="观察  len(query_embedding), len(query_sparse), filters" />
+              <outline text="预期  1024 维、3 项关键词，仅过滤租户 lab" />
+              <outline text="两路是稠密语义和稀疏关键词。当前请求没有 course_id。项目把 0.7 和 0.3 交给 Milvus，练习直接提供模拟融合候选。" />
+            </outline>
+            <outline text="20  精排分数">
+              <outline text="backend/core/reranker.py:48" />
+              <outline text="retrieve()" />
+              <outline text="观察  ranked[0].original_index, confidence" />
+              <outline text="预期  (1, 0.92)" />
+              <outline text="原来排第二的“缓存讲义”经过精排升到首位。真实排序代码使用模拟分数。工作线程到这里停住后继续即可回到图。" />
+            </outline>
+            <outline text="21  回答分支">
+              <outline text="backend/agents/qa/graph.py:44" />
+              <outline text="_route_by_confidence()" />
+              <outline text="观察  state['is_high_confidence'], state['confidence']" />
+              <outline text="预期  (True, 0.92)" />
+              <outline text="QA 节点根据 0.92 ≥ 0.75 选择 generate_rag。用于决策的分数来自精排，路由卡展示的 0.85 不参与。" />
+            </outline>
+            <outline text="22  逐字返回">
+              <outline text="backend/api/v1/unified_chat.py:439" />
+              <outline text="_stream_qa_agent()" />
+              <outline text="观察  node, chunk.content" />
+              <outline text="预期  首次为 ('generate_rag', 'R')" />
+              <outline text="流式事件只透传生成节点的文本。第 433 行还会发送 progress。观察前两个字后取消本行断点，避免每个字都停。" />
+            </outline>
+            <outline text="23  返回来源">
+              <outline text="backend/api/v1/unified_chat.py:458" />
+              <outline text="_stream_qa_agent()" />
+              <outline text="观察  answer_mode, confidence, sources" />
+              <outline text="预期  rag · 0.92 · 缓存讲义、Redis 入门、数据库概论" />
+              <outline text="从生成节点结束事件收集元数据，发送 meta。回到第 393 行发送 done，客户端再读取完整事件流。" />
+            </outline>
+            <outline text="24  核对事件">
+              <outline text="docs/learning/intent_lab.py:72" />
+              <outline text="run_intent()" />
+              <outline text="观察  route_model.call_count, roles, milvus.hybrid_search.call_count" />
+              <outline text="预期  (1, ['intent', 'qa'], 1)" />
+              <outline text="分别是外层取模型次数、QA 内部取模型顺序、混合检索次数。控制台合并连续同类事件后应看到 routing_decision → progress → token → meta → done。" />
+            </outline>
+          </outline>
+          <outline text="对照实验  对比 intent_qa 的第 262 行。两次都走 QA，路由理由和是否进入 except 不同。" />
+        </outline>
+      </outline>
+      <outline text="02  四个 Agent">
+        <outline text="智能问答 · QA">
+          <outline text="“课程里的 Redis 是什么？”如何变成有来源的回答？">
+            <outline text="PyCharm 调试 docs/learning/debug_eduagent.py  ·  参数 rag" />
+            <outline text="从 chat 函数直接进 QA 图。先固定检索分数为 0.75，理解节点怎样交接。想进入真实检索函数，再切到知识点里的「混合检索」。" />
+            <outline text="backend/api/v1/qa.py:70 · POST /api/v1/qa/chat" />
+          </outline>
+          <outline text="1  接收问题">
+            <outline text="backend/api/v1/qa.py:70" />
+            <outline text="chat()" />
+            <outline text="观察  initial_state['messages'][0].content" />
+            <outline text="预期  课程里的 Redis 是什么？" />
+            <outline text="输入只有一条用户消息。先在这行打断点，再 Debug。此时图还没运行，query_type 的 PRECISE 只是初始值。" />
+          </outline>
+          <outline text="2  问题分类">
+            <outline text="backend/agents/qa/graph.py:30" />
+            <outline text="_route_by_query_type()" />
+            <outline text="观察  qt" />
+            <outline text="预期  PRECISE" />
+            <outline text="先看 nodes.py:275 命中的“课程”关键词，再看条件边。这个具体问题走 retrieve。模糊问题会先走 HyDE，宽泛问题会先改写成多个问题。" />
+          </outline>
+          <outline text="3  检索资料">
+            <outline text="backend/agents/qa/nodes.py:450" />
+            <outline text="retrieve_node()" />
+            <outline text="观察  confidence, is_high_confidence" />
+            <outline text="预期  (0.75, True)" />
+            <outline text="这次用固定片段和分数代替 retrieve。看第 447–448 行，首条精排分数达到 0.75 就视为高置信度。" />
+          </outline>
+          <outline text="4  选择分支">
+            <outline text="backend/agents/qa/graph.py:44" />
+            <outline text="_route_by_confidence()" />
+            <outline text="观察  state['is_high_confidence']" />
+            <outline text="预期  True → high → generate_rag" />
+            <outline text="节点返回值已合入 state。对照 graph.py:102 的条件边，看字符串 high 如何对应到生成节点。" />
+          </outline>
+          <outline text="5  组织回答">
+            <outline text="backend/agents/qa/nodes.py:505" />
+            <outline text="generate_rag_node()" />
+            <outline text="观察  rag_prompt, sources" />
+            <outline text="预期  提示词含 Redis 资料，来源为 ['缓存讲义']" />
+            <outline text="原问题和命中片段被放在同一条 HumanMessage 里。这里先看输入，等下一步再看模型的回复。" />
+          </outline>
+          <outline text="6  返回结果">
+            <outline text="backend/api/v1/qa.py:78" />
+            <outline text="chat()" />
+            <outline text="观察  result['answer_mode'], len(result['messages'])" />
+            <outline text="预期  ('rag', 2)" />
+            <outline text="经过 save_memory 后回到接口，一问一答已经合并。对照 result['sources']，检查讲义来源是否随回答返回。" />
+          </outline>
+          <outline text="对照实验  换成 general 问“你好”，第 2 步会得到 GENERAL，随后就跳过检索。" />
+        </outline>
+        <outline text="简历审查 · Resume">
+          <outline text="一页简历如何得到 83 分？">
+            <outline text="PyCharm 调试 docs/learning/debug_eduagent.py  ·  参数 resume_full" />
+            <outline text="从模拟 PDF 解析结果开始，运行全部 8 个节点。模型和数据库用替身，文件上传与下载在项目的本地模式下直接跳过。" />
+            <outline text="backend/api/v1/resume.py:120 · 后台任务" />
+          </outline>
+          <outline text="1  读取简历">
+            <outline text="backend/agents/resume/nodes.py:100" />
+            <outline text="extract_text_node()" />
+            <outline text="观察  page_count, raw_text[:30]" />
+            <outline text="预期  1 页，文本含简历内容" />
+            <outline text="练习在 agents_lab.py 调用 build_resume_graph().ainvoke。查看单页原文如何成为 raw_text，供后续结构化抽取。" />
+          </outline>
+          <outline text="2  抽取字段">
+            <outline text="backend/agents/resume/nodes.py:184" />
+            <outline text="extract_structured_node()" />
+            <outline text="观察  raw_dict['name'], raw_dict['skills_list']" />
+            <outline text="预期  小林 · Redis、FastAPI" />
+            <outline text="模型返回的 JSON 已转换成字典。单步执行这行，查看 ResumeStructured 怎样校验并补齐字段。" />
+          </outline>
+          <outline text="3  六维评分">
+            <outline text="backend/agents/resume/nodes.py:244" />
+            <outline text="run_six_dimensions_node()" />
+            <outline text="观察  [d['score'] for d in dimension_scores]" />
+            <outline text="预期  [90, 80, 80, 80, 80, 80]" />
+            <outline text="六个评审任务在一个节点里通过 asyncio.gather 并行执行。查看项目深度对应的权重 0.30。" />
+          </outline>
+          <outline text="4  加权汇总">
+            <outline text="backend/agents/resume/nodes.py:247" />
+            <outline text="run_six_dimensions_node()" />
+            <outline text="观察  round(weighted_score, 2)" />
+            <outline text="预期  83.0" />
+            <outline text="第一个维度比其余维度多 10 分，权重为 0.30，最终高出 3 分。" />
+          </outline>
+          <outline text="5  生成建议">
+            <outline text="backend/agents/resume/nodes.py:352" />
+            <outline text="generate_summary_node()" />
+            <outline text="观察  weighted_score, high_issues_text" />
+            <outline text="预期  总分 83，示例没有高优先级问题" />
+            <outline text="诊断节点的输出和评分一起进入摘要提示词。查看 prompt，确认岗位和分数都出现了。" />
+          </outline>
+          <outline text="6  保存报告">
+            <outline text="backend/agents/resume/nodes.py:394" />
+            <outline text="save_results_node()" />
+            <outline text="观察  structured_output['review_id'], structured_output['weighted_score']" />
+            <outline text="预期  ('r1', 83.0)" />
+            <outline text="结构化信息、各维评分、问题与建议已经打包。下一步只记录模拟写入，不会修改实际简历表。" />
+          </outline>
+          <outline text="对照实验  先算 90 × 0.30 + 80 × 0.70，再核对总分。开启第 243 行的断点可看见六个任务如何同时启动。" />
+        </outline>
+        <outline text="试卷批改 · Exam">
+          <outline text="教师把简答题从 5 分改到 8 分，系统如何恢复并发布？">
+            <outline text="PyCharm 调试 docs/learning/debug_eduagent.py  ·  参数 exam_full" />
+            <outline text="用三道模拟题运行 9 个节点。文件、题库、模型和发布写库均模拟，暂停、恢复、改分逻辑由项目代码执行。" />
+            <outline text="backend/api/v1/exam.py:191 提交 · :476 教师恢复" />
+          </outline>
+          <outline text="1  读取答卷">
+            <outline text="backend/agents/exam/nodes.py:193" />
+            <outline text="parse_word_node()" />
+            <outline text="观察  len(parsed_questions)" />
+            <outline text="预期  3" />
+            <outline text="模拟 Word 解析器只提供题号和作答。load_questions_meta 接着用题号补齐题型、标准答案和分值。" />
+          </outline>
+          <outline text="2  三轨批改">
+            <outline text="backend/agents/exam/nodes.py:598" />
+            <outline text="run_three_tracks_node()" />
+            <outline text="观察  [len(track) for track in raw]" />
+            <outline text="预期  [1, 1, 1]" />
+            <outline text="客观、简答和代码题分别进入三个协程。检查 raw 中的分数，找出被标记为需要复核的简答题。" />
+          </outline>
+          <outline text="3  汇总预评">
+            <outline text="backend/agents/exam/nodes.py:653" />
+            <outline text="aggregate_results_node()" />
+            <outline text="观察  summary['total_score'], summary['needs_review_count']" />
+            <outline text="预期  (20, 1)" />
+            <outline text="三题满分 25，预评为 20。先记下第 2 题的 5 分，稍后和最终分数比较。" />
+          </outline>
+          <outline text="4  暂停审核">
+            <outline text="backend/agents/exam/nodes.py:836" />
+            <outline text="teacher_review_node()" />
+            <outline text="观察  display_data['pre_review_summary']['total_score']" />
+            <outline text="预期  20 · 本行会命中两次" />
+            <outline text="第一次执行 interrupt 后图暂停并返回。恢复时节点从头执行，第二次停到此行后继续即可取到教师决定。" />
+          </outline>
+          <outline text="5  恢复改分">
+            <outline text="docs/learning/agents_lab.py:134" />
+            <outline text="_exam()" />
+            <outline text="观察  decision['modifications'][0], config" />
+            <outline text="预期  q2 → 8 分 · thread_id 为 lab-exam" />
+            <outline text="沿用原线程标识，提交 Command(resume=decision)。再次经过 836 行后，可在 exam/nodes.py:891 查看 all_results[idx]['final_score']。" />
+          </outline>
+          <outline text="6  发布结果">
+            <outline text="backend/agents/exam/nodes.py:989" />
+            <outline text="publish_results_node()" />
+            <outline text="观察  total_final, full_score" />
+            <outline text="预期  (23, 25)" />
+            <outline text="最终总分按 final_score 重算，增加 3 分。回到 agents_lab.py 可见 final['published'] 为 True，数据库为练习替身。" />
+          </outline>
+          <outline text="对照实验  在第 4 步停下后按 Resume。图会回到调用方，执行 Command 后再停一次。这是两种不同的暂停。" />
+        </outline>
+        <outline text="模拟面试 · Interview">
+          <outline text="四轮输入里，面试官何时追问、何时出报告？">
+            <outline text="PyCharm 调试 docs/learning/debug_eduagent.py  ·  参数 interview_full" />
+            <outline text="固定输入为“开始”→“我用过 Redis。”→回答缓存的作用→“结束面试”。真实图跨轮运行。题目、模型、数据库与摘要服务均为替身。" />
+            <outline text="backend/api/v1/interview.py:98 开场 · :152 后续回答" />
+          </outline>
+          <outline text="1  开始对话">
+            <outline text="docs/learning/agents_lab.py:170" />
+            <outline text="_interview()" />
+            <outline text="观察  answer, config['configurable']['thread_id']" />
+            <outline text="预期  第一轮为“开始”，四轮沿用同一个 ID" />
+            <outline text="每次只发送本轮消息，历史、题库和计数由检查点恢复。第 172 行可以核对每次返回的总消息数。" />
+          </outline>
+          <outline text="2  判断阶段">
+            <outline text="backend/agents/interview/graph.py:24" />
+            <outline text="_route_after_check_stage()" />
+            <outline text="观察  state['current_stage']" />
+            <outline text="预期  warmup → tech_base → tech_base → finished" />
+            <outline text="四轮都会经过这里。前 3 轮进入评估与回复，最后一轮直接进入生成报告。" />
+          </outline>
+          <outline text="3  回答追问">
+            <outline text="backend/agents/interview/nodes.py:627" />
+            <outline text="_respond_tech_base()" />
+            <outline text="观察  quality, should_followup" />
+            <outline text="预期  第三轮为 ('excellent', True)" />
+            <outline text="有当前题、追问少于两次且评估优秀，就沿本题追问。注意观察 current_q 和 followup_count。" />
+          </outline>
+          <outline text="4  主动结束">
+            <outline text="backend/agents/interview/nodes.py:306" />
+            <outline text="check_stage_node()" />
+            <outline text="观察  latest_student_msg, is_forced_end" />
+            <outline text="预期  第四轮为 ('结束面试', True)" />
+            <outline text="用条件断点 is_forced_end 过滤前三轮。该关键词让阶段提前进入 finished，绕过余下常规阶段。" />
+          </outline>
+          <outline text="5  生成报告">
+            <outline text="backend/agents/interview/nodes.py:855" />
+            <outline text="generate_report_node()" />
+            <outline text="观察  overall_score, len(report_dict['dimensions'])" />
+            <outline text="预期  (82, 5)" />
+            <outline text="查看模型提供的五项评估和综合分，随后经过 save_report 和 save_memory。本案例没有验证真实数据库。" />
+          </outline>
+          <outline text="6  核对历史">
+            <outline text="docs/learning/agents_lab.py:173" />
+            <outline text="_interview()" />
+            <outline text="观察  len(result['messages']), result['followup_count']" />
+            <outline text="预期  (8, 1)" />
+            <outline text="四次用户输入和四次系统回复都已合入，期间发生一次追问。对照第 172 行累积的 2、4、6、8 条消息。" />
+          </outline>
+          <outline text="对照实验  这组输入在技术阶段主动结束。要对比正常进入项目阶段，另跑 interview，在 interview/nodes.py:327 观察 should_advance。" />
+        </outline>
+      </outline>
+      <outline text="03  核心知识点">
+        <outline text="混合检索 · Hybrid">
+          <outline text="同一问题怎样找到讲义，又为什么会改变排序？">
+            <outline text="PyCharm 调试 docs/learning/debug_eduagent.py  ·  参数 hybrid" />
+            <outline text="运行 hybrid，输入与 QA 练习一致。真实代码组装两路请求并处理精排。向量、Milvus 返回的融合候选和模型分数均为预设值，未执行服务端检索。" />
+            <outline text="backend/agents/qa/nodes.py:423 → backend/core/reranker.py:29" />
+          </outline>
+          <outline text="1  接收查询">
+            <outline text="backend/agents/qa/nodes.py:423" />
+            <outline text="retrieve_node()" />
+            <outline text="观察  query_text, recall_top_k" />
+            <outline text="预期  ('课程里的 Redis 是什么？', 8)" />
+            <outline text="PRECISE 直接查原问题。接下来同步检索在工作线程执行，提前在 reranker.py 打断点后按 Resume。普通 rag 练习会跳过它。" />
+          </outline>
+          <outline text="2  稠密向量">
+            <outline text="backend/core/reranker.py:30" />
+            <outline text="retrieve()" />
+            <outline text="观察  len(dense), dense[:3]" />
+            <outline text="预期  (1024, [1.0, 0.0, 0.0])" />
+            <outline text="语义检索分支。第 29 行按 query 模式请求百炼，真实客户端校验维度。练习向量只用来观察形状，无法衡量真实语义相似度。" />
+          </outline>
+          <outline text="3  稀疏向量">
+            <outline text="backend/core/knowledge_base.py:35" />
+            <outline text="keyword_vector()" />
+            <outline text="观察  tokens" />
+            <outline text="预期  ['课程', '程里', '里的', 'redis', '是什', '什么']" />
+            <outline text="关键词分支。英文转小写，中文取相邻双字。第 31–36 行按词频构造哈希索引并归一化，得到 6 个非零项。项目这里没有调用 BM25。" />
+          </outline>
+          <outline text="4  双路召回">
+            <outline text="backend/core/knowledge_base.py:222" />
+            <outline text="_hybrid_search()" />
+            <outline text="观察  dense_req.param['metric_type'], sparse_req.param['metric_type'], filters" />
+            <outline text="预期  COSINE、IP，租户 lab，课程 redis" />
+            <outline text="稠密向量查 embedding，稀疏向量查 sparse_embedding。两路各取最多 8 条，使用相同过滤条件。第 225 行向 Milvus 传入权重 0.7 和 0.3。" />
+          </outline>
+          <outline text="5  融合候选">
+            <outline text="backend/core/reranker.py:41" />
+            <outline text="retrieve()" />
+            <outline text="观察  [(d['metadata']['source_name'], d['score']) for d in candidates]" />
+            <outline text="预期  数据库概论 0.88 排第一，缓存讲义 0.81 排第二" />
+            <outline text="可先停在 hybrid_lab.py:17 看 ranker.dict()。服务端按两路请求融合，本练习直接模拟 4 条候选。这里的融合分数不会直接拿去跟 0.75 比。" />
+          </outline>
+          <outline text="6  二次精排">
+            <outline text="backend/core/dashscope.py:74" />
+            <outline text="rerank()" />
+            <outline text="观察  scores, limit" />
+            <outline text="预期  ({0: 0.12, 1: 0.92, 2: 0.68}, 3)" />
+            <outline text="百炼精排接口单独评估问题与候选正文。键是原候选的下标，1 指原来的第二条。降序后第 1 号候选排到最前。" />
+          </outline>
+          <outline text="7  选择回答">
+            <outline text="backend/agents/qa/nodes.py:450" />
+            <outline text="retrieve_node()" />
+            <outline text="观察  confidence, is_high_confidence, ranked_chunks[0]['metadata']['source_name']" />
+            <outline text="预期  (0.92, True, '缓存讲义')" />
+            <outline text="先在 reranker.py:48 看 ranked[0].original_index 为 1。返回节点后用第一条精排分数与 0.75 比较，再到 graph.py:44 选择 RAG 回答。" />
+          </outline>
+          <outline text="对照实验  在 dashscope.py:74 首次停下时，在调试控制台执行 scores[1] = 0.74，再取消该断点继续。首分低于 0.75，结果会变成 llm_direct。" />
+        </outline>
+        <outline text="短期记忆 · Checkpoint">
+          <outline text="重建图后怎样记得上一句？模型能看见多少条？">
+            <outline text="PyCharm 调试 docs/learning/debug_eduagent.py  ·  参数 short" />
+            <outline text="脚本向 A、A、B、C 四次发问。A 是连续两轮，B 是新会话，C 预放 11 轮历史。每次都重建 QA 图，检索与模型结果固定。" />
+            <outline text="backend/agents/qa/state.py:17 · backend/agents/qa/graph.py:130" />
+          </outline>
+          <outline text="1  复用检查点">
+            <outline text="backend/core/memory.py:33" />
+            <outline text="get_memory_saver()" />
+            <outline text="观察  agent_type, id(_memory_savers[agent_type])" />
+            <outline text="预期  qa · 同一进程内重复取到同一对象" />
+            <outline text="每次 build_qa_graph 都会取回同一个 MemorySaver。它在进程内保存图状态，更换空的检查点实例后旧消息就取不到了。" />
+          </outline>
+          <outline text="2  定位会话">
+            <outline text="docs/learning/memory_lab.py:29" />
+            <outline text="ask()" />
+            <outline text="观察  config['configurable']['thread_id'], len(state['messages'])" />
+            <outline text="预期  student_s1_session_A → A → B → C，每次输入 1 条" />
+            <outline text="thread_id 由学生 ID 和会话 ID 拼接。A 的第二次调用能读到历史，切换 B 就取另一份状态。" />
+          </outline>
+          <outline text="3  追加消息">
+            <outline text="backend/agents/qa/nodes.py:497" />
+            <outline text="generate_rag_node()" />
+            <outline text="观察  len(messages)" />
+            <outline text="预期  四次依次是 1、3、1、23" />
+            <outline text="QAState.messages 上的 add_messages 把本轮新消息合入已有记录。第 2 次的 3 条是上轮一问一答加新问题。C 已经有 22 条历史。" />
+          </outline>
+          <outline text="4  裁剪窗口">
+            <outline text="backend/core/memory.py:101" />
+            <outline text="trim_messages_to_window()" />
+            <outline text="观察  len(dialogue_messages), len(trimmed), trimmed[0].content" />
+            <outline text="预期  (22, 20, '第2问')" />
+            <outline text="此断点只在会话 C 命中。RAG 先通过 messages[:-1] 移除当前问题，再保留最近十轮历史。通用闲聊分支的取法不同。" />
+          </outline>
+          <outline text="5  模型输入">
+            <outline text="backend/agents/qa/nodes.py:505" />
+            <outline text="generate_rag_node()" />
+            <outline text="观察  len(llm_messages), llm_messages[1].content, llm_messages[-2].content" />
+            <outline text="预期  会话 C 为 (22, '第2问', '第11答')" />
+            <outline text="设置条件 len(messages) &gt; 20。模型看到 1 条系统消息、20 条历史和 1 条包含本轮问题的 RAG 提示词。" />
+          </outline>
+          <outline text="6  核对状态">
+            <outline text="docs/learning/memory_lab.py:30" />
+            <outline text="ask()" />
+            <outline text="观察  len(result['messages'])" />
+            <outline text="预期  回复后依次是 2、4、2、24" />
+            <outline text="C 的模型输入只有 22 条，检查点里的问答仍有 24 条。窗口裁剪发生在组装模型输入时，完整消息列表没有被删短。" />
+          </outline>
+          <outline text="对照实验  先跟 A、A、B 看会话隔离，再将 nodes.py:497 的断点条件设为 len(messages) &gt; 20。比较 C 的完整历史和送给模型的窗口。" />
+        </outline>
+        <outline text="长期记忆 · 会话摘要">
+          <outline text="第 10 轮为什么没有自动写摘要？重启后能读回什么？">
+            <outline text="PyCharm 调试 docs/learning/debug_eduagent.py  ·  参数 long" />
+            <outline text="先跑当前代码，再手动重算做对照。这里的长期记忆指同一会话的持久化摘要。SQL 由内存字典模拟，全新 MemorySaver 模拟重启，不会访问真实 PostgreSQL。" />
+            <outline text="backend/agents/qa/nodes.py:524、773 · scripts/init_db.sql:205" />
+          </outline>
+          <outline text="1  统计消息">
+            <outline text="backend/core/memory.py:121" />
+            <outline text="should_trigger_summary()" />
+            <outline text="观察  dialogue_count, threshold" />
+            <outline text="预期  第 10 轮首次为 (19, 10)" />
+            <outline text="在 QA nodes.py:524 生成回复时，9 轮历史加当前问题只有 19 条。条件要求消息数是 20 的整数倍，19 % 20 不等于 0。" />
+          </outline>
+          <outline text="2  漏掉触发">
+            <outline text="backend/agents/qa/nodes.py:773" />
+            <outline text="save_memory_node()" />
+            <outline text="观察  len(messages), state['should_summarize']" />
+            <outline text="预期  首次为 (20, False)" />
+            <outline text="回复已经合入，但上一步的标志仍为 False，连同该 if 下的写库逻辑一起跳过。到 memory_lab.py:53 看 summaries 为 {}。" />
+          </outline>
+          <outline text="3  手动重算">
+            <outline text="docs/learning/memory_lab.py:58" />
+            <outline text="long_memory()" />
+            <outline text="观察  len(result['messages']), after_reply" />
+            <outline text="预期  教学对照 · (20, True)" />
+            <outline text="练习在第 56 行把已合并的消息再交给同一判断函数，然后单独调用 save_memory_node。这个补做动作只存在于练习中。" />
+          </outline>
+          <outline text="4  压缩摘要">
+            <outline text="backend/core/memory.py:169" />
+            <outline text="compress_to_summary()" />
+            <outline text="观察  len(messages), existing_summary, prompt_text[:35]" />
+            <outline text="预期  20 条，首次没有旧摘要" />
+            <outline text="保存节点裁剪最近 10 轮。摘要提示词包含旧摘要与本轮待压缩的对话，假模型返回“学员想弄清 Redis 缓存失效条件。”" />
+          </outline>
+          <outline text="5  模拟写库">
+            <outline text="backend/agents/qa/nodes.py:789" />
+            <outline text="save_memory_node()" />
+            <outline text="观察  thread_id, summary" />
+            <outline text="预期  student_s1_session_A · Redis 缓存失效摘要" />
+            <outline text="查看 INSERT INTO qa_sessions 和 ON CONFLICT (thread_id)。SQL 执行端由字典替代，回到 memory_lab.py:59 可见写入的键值。" />
+          </outline>
+          <outline text="6  回读摘要">
+            <outline text="backend/agents/qa/nodes.py:255" />
+            <outline text="classify_query_node()" />
+            <outline text="观察  row, thread_id" />
+            <outline text="预期  条件 row is not None 时，会话 A 读回一条摘要" />
+            <outline text="在本行设条件 row is not None。练习在 memory_lab.py:63 更换内存检查点，再以原会话发起查询。读回的是摘要，旧的逐条消息没有恢复。" />
+          </outline>
+          <outline text="7  注入提示词">
+            <outline text="backend/agents/qa/nodes.py:79" />
+            <outline text="_build_system_content()" />
+            <outline text="观察  summary" />
+            <outline text="预期  学员想弄清 Redis 缓存失效条件。" />
+            <outline text="第 79 行把摘要放进系统消息。再看 memory_lab.py:66 的 SUMMARY in system 为 True，回复后只有 2 条新消息。第 69 行的 B 会话读到 None。" />
+          </outline>
+          <outline text="对照实验  第 1、2 步是当前 QA 行为。第 3 步起由教学脚本主动补做。换到 B 读不到 A 的摘要，当前设计没有跨会话自动共享画像。" />
+        </outline>
+        <outline text="知识入库 · Index">
+          <outline text="检索前，每个讲义片段的两种向量从哪里来？">
+            <outline text="PyCharm 调试 docs/learning/debug_eduagent.py  ·  参数 index" />
+            <outline text="用一份内存里的 Markdown 讲义演示分块与待写入字段。稠密向量为固定数据，关键词向量由源码计算，最终 upsert 被替换。" />
+            <outline text="scripts/build_knowledge_base.py:140 → backend/core/knowledge_base.py:137" />
+          </outline>
+          <outline text="1  准备文档">
+            <outline text="docs/learning/debug_eduagent.py:24" />
+            <outline text="build_index()" />
+            <outline text="观察  doc.metadata" />
+            <outline text="预期  {'source': '数据库.md'}" />
+            <outline text="示例有“缓存”和“过期”两节。这里从已经加载好的文档开始。" />
+          </outline>
+          <outline text="2  标题切分">
+            <outline text="scripts/build_knowledge_base.py:123" />
+            <outline text="split_markdown_documents()" />
+            <outline text="观察  [x.metadata['source_name'] for x in final_chunks]" />
+            <outline text="预期  数据库 &gt; 缓存、数据库 &gt; 过期" />
+            <outline text="先按 Markdown 标题划分，再按长度切块。标题路径被保留下来，后面可以用作回答来源。" />
+          </outline>
+          <outline text="3  文档编码">
+            <outline text="scripts/build_knowledge_base.py:149" />
+            <outline text="embed_chunks()" />
+            <outline text="观察  len(texts)" />
+            <outline text="预期  2" />
+            <outline text="这里走 document 模式，每个片段获得一个 1024 维模拟向量。查询时模式会变成 query。" />
+          </outline>
+          <outline text="4  构造词向量">
+            <outline text="backend/core/knowledge_base.py:35" />
+            <outline text="keyword_vector()" />
+            <outline text="观察  tokens" />
+            <outline text="预期  第一节含 redis，第二节含 ttl" />
+            <outline text="两个片段依次命中。分词和归一化与查询侧共用 keyword_vector，便于同一关键词命中同一维度。" />
+          </outline>
+          <outline text="5  组装入库">
+            <outline text="backend/core/knowledge_base.py:137" />
+            <outline text="upsert_chunks()" />
+            <outline text="观察  [(len(r['embedding']), len(r['sparse_embedding'])) for r in data]" />
+            <outline text="预期  [(1024, 8), (1024, 7)]" />
+            <outline text="同一行有两份向量、正文、租户、课程和来源。此处只观察准备提交的请求，真实库没有被修改。" />
+          </outline>
+          <outline text="对照实验  把这里的 document 与混合检索里的 query 对照起来。两个离线案例各自独立，hybrid 不会查询本次准备的临时数据。" />
+        </outline>
+        <outline text="流式输出 · SSE">
+          <outline text="从图事件到页面文字，每个字怎样发出去？">
+            <outline text="PyCharm 调试 docs/learning/debug_eduagent.py  ·  参数 stream" />
+            <outline text="直接消费 QA 流式接口的事件生成器。模拟模型逐字产生“离线回答”。本练习不发 HTTP，前端仅供对照阅读。" />
+            <outline text="backend/api/v1/qa.py:127 → frontend/src/views/qa/QAChatView.vue:278" />
+          </outline>
+          <outline text="1  创建事件流">
+            <outline text="backend/api/v1/qa.py:127" />
+            <outline text="event_generator()" />
+            <outline text="观察  req.message" />
+            <outline text="预期  课程里的 Redis 是什么？" />
+            <outline text="这里循环读取 LangGraph 事件，会多次命中。第一次确认问题后即可关掉这个断点。" />
+          </outline>
+          <outline text="2  推送进度">
+            <outline text="backend/api/v1/qa.py:135" />
+            <outline text="event_generator()" />
+            <outline text="观察  node, evt" />
+            <outline text="预期  classify_query 或 retrieve · on_chain_start" />
+            <outline text="只把已配置进度文案的节点转换成 progress。可能出现同名进度事件。" />
+          </outline>
+          <outline text="3  推送文字">
+            <outline text="backend/api/v1/qa.py:145" />
+            <outline text="event_generator()" />
+            <outline text="观察  node, chunk.content" />
+            <outline text="预期  generate_rag · 离、线、回、答" />
+            <outline text="只转发回答节点的模型片段。前端在 QAChatView.vue:278 把每次的内容追加到已有文字。" />
+          </outline>
+          <outline text="4  返回来源">
+            <outline text="backend/api/v1/qa.py:178" />
+            <outline text="event_generator()" />
+            <outline text="观察  answer_mode, confidence, sources" />
+            <outline text="预期  ('rag', 0.75, ['缓存讲义'])" />
+            <outline text="从生成节点结束事件提取模式、置信度与来源，统一组成 meta 帧。" />
+          </outline>
+          <outline text="5  发送结束">
+            <outline text="backend/api/v1/qa.py:190" />
+            <outline text="event_generator()" />
+            <outline text="观察  req.session_id" />
+            <outline text="预期  stream" />
+            <outline text="生成器发出 done，练习脚本随后结束。检查控制台最后两类事件依次是 meta 和 done。" />
+          </outline>
+          <outline text="对照实验  统一聊天页走 /api/v1/chat/stream，问答页走 /api/v1/qa/chat/stream。后者才会进入这组断点。" />
+        </outline>
+        <outline text="多步编排 · Pipeline">
+          <outline text="简历多少分才会继续进入面试？">
+            <outline text="PyCharm 调试 docs/learning/debug_eduagent.py  ·  参数 pipeline" />
+            <outline text="调用真实的 Orchestrator.handle，分别让简历步骤返回 59 分和 60 分。替换单 Agent 的执行结果，只验证流程和数据传递。" />
+            <outline text="backend/core/orchestrator.py:148、253、280" />
+          </outline>
+          <outline text="1  选择模式">
+            <outline text="backend/core/orchestrator.py:148" />
+            <outline text="handle()" />
+            <outline text="观察  request.pipeline_mode" />
+            <outline text="预期  True" />
+            <outline text="请求明确指定流水线模式，接下来运行 _run_pipeline。" />
+          </outline>
+          <outline text="2  选择顺序">
+            <outline text="backend/core/orchestrator.py:229" />
+            <outline text="_run_pipeline()" />
+            <outline text="观察  [x.value for x in agent_sequence]" />
+            <outline text="预期  ['resume', 'interview']" />
+            <outline text="默认求职流程先审简历，再根据评分决定是否进行面试。" />
+          </outline>
+          <outline text="3  执行步骤">
+            <outline text="backend/core/orchestrator.py:253" />
+            <outline text="_run_pipeline()" />
+            <outline text="观察  step_request.agent_type.value, step_request.context.get('resume_review_id')" />
+            <outline text="预期  第一次为 ('resume', None)" />
+            <outline text="观察同一位置第二次执行的上下文。只有进入面试后才能看到前一步的 r1。" />
+          </outline>
+          <outline text="4  分数判断">
+            <outline text="backend/core/orchestrator.py:280" />
+            <outline text="_run_pipeline()" />
+            <outline text="观察  score, current_context['resume_review_id']" />
+            <outline text="预期  依次为 (59, 'r1') 和 (60, 'r1')" />
+            <outline text="低于 60 会 break。第二次刚好 60，回到第 253 行看到 interview 和 r1。" />
+          </outline>
+          <outline text="5  合并返回">
+            <outline text="backend/core/orchestrator.py:317" />
+            <outline text="_aggregate_pipeline()" />
+            <outline text="观察  list(combined)" />
+            <outline text="预期  59 分只有 step_1，60 分多出 step_2" />
+            <outline text="这里只模拟每个 Agent 的返回，整合步骤、分数边界和上下文传递由编排器执行。" />
+          </outline>
+          <outline text="对照实验  统一聊天里的 multi_agent 分支只展示计划。观察实际的分数判断要用 pipeline 参数。" />
+        </outline>
+      </outline>
+    </outline>
+  </body>
+</opml>

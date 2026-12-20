@@ -1,0 +1,5277 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EduAgent · 源码调试导图</title>
+<style>
+:root{color-scheme:light;--bg:#f4f6fb;--ink:#182640;--dim:#536582;--hair:#dce2ed;--pin:#df4356;--blue:#2855ba;--mono:"SFMono-Regular","Menlo","Consolas",monospace;font:15px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg)}
+*{box-sizing:border-box}
+body,h1,h2,h3,p,pre{margin:0}
+button,a{font:inherit;cursor:pointer;transition:background .16s,color .16s}
+button{background:none;border:0;color:inherit;padding:0}
+button:focus-visible,a:focus-visible{outline:3px solid #779cff;outline-offset:2px}
+button:disabled{opacity:.38;cursor:default}
+code,pre,.mono{font:13px/1.6 var(--mono);overflow-wrap:anywhere}
+a{color:var(--blue);text-underline-offset:3px}
+header{background:white;border-bottom:1px solid var(--hair)}
+.wrap{max-width:1320px;margin:auto;padding:0 clamp(16px,3.1vw,48px)}
+header .wrap,.brand,.actions,.title,.mini,.guide,.nav,.question,.label,.part,.branch,.tools,.footer{display:flex;align-items:center}
+header .wrap{min-height:68px;justify-content:space-between;gap:12px}
+.brand{gap:10px;white-space:nowrap}
+.brand svg{width:34px;height:34px}
+.brand b{font-size:21px;font-family:"Avenir Next",system-ui,sans-serif;letter-spacing:-.7px;font-weight:700}
+.brand h1{font-size:16px;letter-spacing:.8px;font-weight:500;padding-left:14px;border-left:1px solid var(--hair);margin-left:3px}
+.nav{gap:6px;background:#eff2f8;border-radius:12px;padding:4px}
+.nav button{border-radius:9px;font-size:15px;font-weight:600;padding:7px 20px;color:var(--dim);white-space:nowrap}
+.nav button[aria-pressed=true]{background:var(--ink);color:white;box-shadow:0 2px 5px #18264025}
+.nav button[aria-pressed=false]:hover{background:#e1e7f2}
+.nav i{font-size:12px;font-style:normal;margin-right:9px;opacity:.78}
+.guide,.btn{font-size:13px;font-weight:500;border:1px solid #d4dce9;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:7px 12px;background:white;white-space:nowrap}
+.btn:hover:not(:disabled),.guide:hover{background:#eef4ff;color:var(--blue)}
+.guide svg{height:17px;width:17px}
+.title{justify-content:space-between;gap:10px;margin:23px 0 12px;flex-wrap:wrap}
+.title h2{font-size:21px;letter-spacing:.3px}
+.title p,.fine,.footer{font-size:13px;color:var(--dim)}
+.title p:before{content:'';display:inline-block;background:var(--pin);border-radius:50%;width:9px;height:9px;margin-right:7px}
+.board,.inspect{background:white;border:1px solid var(--hair);box-shadow:0 2px 5px #20394a04;border-radius:17px}
+.board{display:grid;grid-template-columns:100px minmax(0,1fr);align-items:center;position:relative;isolation:isolate;overflow:hidden;padding:13px 16px;background-image:radial-gradient(#d7deed90 .75px,transparent .75px);background-size:13px 13px}
+#connectors{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:-1}
+#root{font-size:14px;font-weight:600;color:white;background:var(--ink);display:grid;justify-items:center;align-content:center;width:85px;min-height:59px;border-radius:13px;line-height:1.6;letter-spacing:.3px}
+#root small{font:11px/1.5 var(--mono);opacity:.8}
+#lines{min-width:0;margin-left:26px;display:grid;gap:5px}
+.lane{--soft:color-mix(in srgb,var(--route) 8%,white);display:grid;grid-template-columns:146px 1fr;align-items:center;position:relative;gap:7px;border-radius:11px;padding:4px 2px 4px 0}
+.lane.on{background:var(--soft)}
+.branch{background:white;gap:9px;justify-content:flex-start;border:1px solid color-mix(in srgb,var(--route) 35%,white);border-radius:10px;color:var(--route);padding:8px 11px;height:49px}
+.branch:hover{background:var(--soft)}
+.branch[aria-pressed=true]{background:var(--route);color:white}
+.branch svg{width:22px;height:22px;flex-shrink:0}
+.branch span{font-weight:600;line-height:1.3;text-align:left;white-space:nowrap}
+.branch small{display:block;font:11px/1.35 var(--mono);opacity:.9;margin-top:2px;letter-spacing:0}
+.steps{display:flex;align-items:center;min-width:0}
+.stop{position:relative;flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px;line-height:1.25;font-weight:500;font-size:14px;justify-content:center;min-height:49px;border-radius:8px}
+.stop:before{content:'';position:absolute;top:calc(50% - 11.5px);left:0;right:0;height:2px;background:color-mix(in srgb,var(--route) 32%,white)}
+.stop:first-child:before{left:-7px}
+.stop:last-child:before{right:50%}
+.stop:not(:last-child):after{content:"";position:absolute;right:1px;top:calc(50% - 14px);width:5px;height:5px;border:solid var(--route);border-width:1.5px 1.5px 0 0;transform:rotate(45deg)}
+.stop i{box-sizing:border-box;display:block;width:12px;height:12px;background:white;border:2.5px solid var(--route);border-radius:50%;position:relative;z-index:1}
+.stop span{max-width:100%;white-space:nowrap}
+.stop:hover{color:var(--route);background:color-mix(in srgb,var(--route) 5%,transparent)}
+.stop:hover i{background:var(--route)}
+.stop[aria-pressed=true] i{background:var(--pin);border-color:white;box-shadow:0 0 0 2px var(--pin),0 0 0 6px #e947591f}
+.stop[aria-pressed=true]{color:var(--route);font-weight:700}
+.lane.on .stop.past i{background:var(--route)}
+.inspect{margin-top:16px;overflow:hidden;scroll-margin:10px}
+.question{gap:12px;justify-content:space-between;padding:16px 22px 12px;flex-wrap:wrap}
+.part{gap:12px;flex-wrap:wrap}
+.part h2{font-size:19px;line-height:1.45}
+#topic{font-size:14px;font-weight:650;color:var(--route)}
+.tools,.actions{gap:7px;flex-wrap:wrap}
+.btn.main{color:white;background:var(--ink);border-color:var(--ink)}
+.btn.main:hover:not(:disabled){background:#314871;color:white}
+.launch{display:flex;align-items:center;gap:10px 16px;flex-wrap:wrap;padding:0 22px 14px;font-size:13px;color:var(--dim)}
+.launch code,.launch b{color:var(--ink)}
+.launch b{background:#eaf0ff;color:#1b45ac;font:600 14px/1.4 var(--mono);padding:4px 8px;border-radius:6px}
+.launch button,.textlink{font-size:13px;color:var(--blue);font-weight:500}
+.launch button:hover,.textlink:hover{text-decoration:underline}
+.inside{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);border-top:1px solid var(--hair)}
+.source,.watch{min-width:0;padding:18px 22px}
+.source{border-right:1px solid var(--hair)}
+.label{gap:9px;flex-wrap:wrap;margin-bottom:10px}
+.label h3{font-size:16px}
+#counter{color:var(--route);font:600 13px var(--mono)}
+.path{font:13px/1.6 var(--mono);margin-bottom:10px;display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.path code{color:var(--ink);user-select:all}
+.path button{white-space:nowrap}
+pre{background:#182640;color:#e3ecff;white-space:pre-wrap;padding:11px 0;border-radius:9px}
+pre span{display:grid;grid-template-columns:48px 1fr;align-items:baseline;min-height:22px;padding-right:10px;line-height:1.75}
+pre em{font-style:normal;font-size:12px;color:#9db1d3;text-align:right;padding-right:11px;user-select:none;position:relative}
+pre .here{background:#374761;color:white}
+pre .here em:before{content:'';background:#ff6678;position:absolute;width:8px;height:8px;left:7px;top:7px;border-radius:100%}
+.watch h3{font-weight:600;font-size:13px;color:var(--dim);margin-bottom:6px}
+#exp{display:block;width:fit-content;max-width:100%;color:#183574;font-size:14px;user-select:all;white-space:pre-wrap}
+#out{margin:9px 0;font-size:15px;line-height:1.6;overflow-wrap:anywhere;font-weight:600}
+#out:before{content:'预期';font-weight:500;font-size:12px;display:inline-block;color:var(--route);background:color-mix(in srgb,var(--route) 9%, white);padding:2px 6px;border-radius:5px;margin-right:8px}
+#why{font-size:14px;color:#3b4d68;line-height:1.8;overflow-wrap:anywhere}
+details{border-top:1px solid var(--hair);padding:0 22px}
+summary{padding:13px 0;font-weight:550;font-size:14px;cursor:pointer}
+details p{margin-bottom:12px;overflow-wrap:anywhere;font-size:14px}
+#scope{display:grid;grid-template-columns:auto 1fr;gap:6px 15px;font-size:13px;line-height:1.65;background:#f8fafe;padding:12px 22px;border-top:1px solid var(--hair)}
+#scope b{color:var(--dim);font-weight:500}
+#scope span, #scope code{min-width:0;overflow-wrap:anywhere}
+#more{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+.footer{justify-content:space-between;gap:10px;flex-wrap:wrap;padding:16px 2px 24px}
+#list{list-style:none;padding:0;margin:0}
+#list li{margin:0;border-top:1px solid var(--hair)}
+#list button{display:grid;grid-template-columns:118px minmax(0,1fr) minmax(0,1fr);gap:10px;width:100%;align-items:center;text-align:left;padding:12px 5px;font-size:13px;overflow-wrap:anywhere}
+#list button:hover{background:#f4f7ff}
+#list code{font-size:12px;line-height:1.65}
+dialog{width:min(92%,600px);border:none;border-radius:16px;color:var(--ink);padding:22px 26px;box-shadow:0 16px 60px #10182930}
+dialog::backdrop{background:#14223d66}
+dialog ol{padding-left:24px}
+dialog li{padding:5px 0;line-height:1.75}
+dialog h2{font-size:20px}
+dialog pre{padding:12px}
+dialog code{user-select:all}
+dialog .actions{margin-top:18px;justify-content:flex-end}
+@media(max-width:1050px){
+ .board{grid-template-columns:68px 1fr;padding:11px 12px}
+ #root{width:68px;font-size:13px}#root small{font-size:10px}
+ #lines{margin-left:25px}
+ .lane{grid-template-columns:116px minmax(0,1fr)}
+ .branch{padding:6px 9px;gap:6px;font-size:14px}
+ .branch svg{width:18px}
+ .stop{font-size:13px}
+ .brand h1{display:none}
+}
+@media(max-width:850px){
+ .wrap{padding:0 12px}
+ .title{margin-top:15px;gap:5px}
+ .title h2{font-size:19px}
+ .brand b{font-size:18px}.brand{gap:7px}.nav button{padding:7px 11px}
+ .board{display:block}
+ #root,#connectors{display:none}
+ #lines{margin:0}
+ .branch{font-size:13px}
+ .lane{grid-template-columns:106px minmax(0,1fr)}
+ .stop{font-size:12px}
+ .question,.watch,.source{padding:13px 14px}
+ .launch{padding:0 14px 12px}
+ #scope{padding:12px 14px}
+ .inside{grid-template-columns:1fr}
+ .source{border:0}.watch{padding-top:0}
+}
+@media(max-width:680px){
+ header .wrap{flex-wrap:wrap;padding:10px 12px;gap:10px}
+ .nav{order:3;width:100%}.nav button{flex:1;font-size:14px;padding:7px}
+ .nav i{margin-right:4px}
+ .title p{font-size:12px}
+ .title h2{width:100%}
+ .lane{display:block;padding:0;background:white}
+ .lane:not(.on) .steps{display:none}
+ .branch{justify-content:flex-start;width:100%;height:43px;padding:5px 12px;font-size:14px}
+ .branch:after{content:'+';margin-left:auto;font-size:17px}
+ .lane.on .branch:after{content:'↓'}
+ .branch small{display:inline;margin-left:9px}
+ .steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:5px}
+ .stop{flex-direction:row;font-size:13px;min-height:40px;gap:7px}
+ .stop:before,.stop:after{display:none!important}.stop i{width:9px;height:9px}
+ .part{gap:4px}.part h2{width:100%;font-size:17px}
+ .tools{width:100%;justify-content:space-between}
+ .tools button{flex:1}
+ .btn{font-size:13px;min-height:38px}
+ .launch{gap:9px}.launch span:first-child{width:100%}
+ #list button{grid-template-columns:1fr;gap:3px}
+ details{padding:0 14px}
+ pre,code{font-size:12px}
+ .path{align-items:flex-start;gap:6px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+[hidden]{display:none!important}
+#samples{display:flex;align-items:center;flex-wrap:wrap;gap:7px;margin-bottom:11px}
+#samples button{font-size:14px;background:white;border:1px solid var(--hair);color:#425572;border-radius:9px;padding:6px 15px}
+#samples button[aria-pressed=true]{background:#2455b7;color:white;border-color:#2455b7;font-weight:600}
+#samples button:hover:not([aria-pressed=true]){background:#e8efff}
+#samples button:last-child{border-style:dashed}
+#samples strong{font-size:13px;color:var(--dim);font-weight:500;padding-right:4px}
+#map.intent{display:block;padding:12px 16px}
+.intent #root,.intent #connectors{display:none}
+.intent #lines{margin:0}
+.intent .branch{position:relative}
+.intent .lane:not(:last-child) .branch:after{content:"";position:absolute;left:20px;top:100%;height:14px;border-left:2px dotted #9fb0cc}
+.intent .branch i{border:1px solid;border-radius:50%;width:22px;height:22px;display:grid;place-content:center;font:600 12px var(--mono)}
+.intent .stop small{font:11px var(--mono);color:var(--dim)}
+.intent .stop:before{top:calc(50% - 20px)}
+.intent .stop:not(:last-child):after{top:calc(50% - 22.5px)}
+#hintline{margin:0 0 11px;font-size:14px;color:var(--dim);display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap}
+#hintline strong{font-weight:600;color:var(--ink)}
+#hintline code{color:#2753a9;overflow-wrap:anywhere}
+#function{font:12px var(--mono);color:#4d6788;overflow-wrap:anywhere}
+#browser ol{padding-left:18px;font-size:14px;line-height:1.8}
+#browser li{margin-bottom:7px}
+#browser code{color:#173f90}
+@media(max-width:1150px){.brand h1{display:none}.nav button{padding:7px 14px}}
+@media(max-width:850px){.nav button{padding:7px 8px}.intent .stop small{font-size:10px}.intent .branch{padding-left:6px}.intent .branch i{width:17px;height:17px}.brand b{font-size:16px}.nav i{margin-right:3px}.guide{padding:6px 7px}}
+@media(max-width:720px){
+ header .wrap{flex-wrap:wrap;padding:10px 12px;gap:9px}
+ .nav{order:3;width:100%;gap:2px}.nav button{flex:1;font-size:13px;padding:8px 4px}.nav i{display:none}
+ .intent .branch i{width:20px;height:20px}
+ #samples{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+ #samples strong{display:none}#samples button{font-size:13px;padding:8px 0;white-space:nowrap}
+ #map.intent{padding:10px}.intent .lane:not(:last-child) .branch:after{display:none}
+}
+@media(max-width:680px){
+ .intent .stop{display:grid;grid-template-columns:auto auto;grid-template-rows:auto auto;column-gap:7px;row-gap:3px;justify-content:center;min-height:46px;align-content:center}
+ .intent .stop i{grid-row:1/3}
+ .intent .stop small{grid-column:2}
+ .intent .steps{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .intent .stop span{font-size:12px}
+}
+</style>
+</head>
+<body>
+<header>
+ <div class="wrap">
+  <div class="brand"><svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#192942"/><path d="M10 10v16M10 20c0-6 16-2 16-10" stroke="white" stroke-width="2" fill="none"/><circle cx="10" cy="10" r="3.4" fill="#71decd"/><circle cx="10" cy="26" r="3.4" fill="white"/><circle cx="26" cy="10" r="3.4" fill="#ff7181"/></svg><b>EduAgent</b><h1>源码调试导图</h1></div>
+  <nav class="nav" aria-label="学习顺序"><button id="byIntent"><i>01</i>意图识别</button><button id="byAgent"><i>02</i>四个 Agent</button><button id="byTopic"><i>03</i>核心知识点</button></nav>
+  <button class="guide" id="start"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="m9 8 6 4-6 4Z"/></svg>PyCharm 起步</button>
+ </div>
+</header>
+<main class="wrap">
+ <div class="title"><h2 id="heading"></h2><p id="readOrder">点击步骤查看断点，沿同一行从左往右读</p></div>
+ <div id="samples" aria-label="选择模拟输入" hidden></div>
+ <div id="hintline" hidden><strong id="input"></strong><code id="resultFlow"></code></div>
+ <div class="board" id="map"><svg id="connectors" aria-hidden="true"></svg><div id="root"></div><div id="lines"></div></div>
+ <section class="inspect" id="inspector" aria-label="断点详情">
+  <div class="question">
+   <div class="part"><span id="topic"></span><h2 id="goal"></h2></div>
+   <div class="tools"><button class="btn" id="prev">← 上一步</button><button class="btn main" id="next">下一步 →</button></div>
+  </div>
+  <div class="launch"><span>调试脚本　<code>docs/learning/debug_eduagent.py</code></span><span>脚本参数　<b id="param"></b></span><button id="argCopy">复制参数</button><button id="cmdCopy">复制终端命令</button></div>
+  <div class="inside" aria-live="polite">
+   <div class="source">
+    <div class="label"><span id="counter"></span><h3 id="stepLabel"></h3><span id="function"></span></div>
+    <div class="path"><code id="file"></code><button id="fileCopy" class="textlink">复制位置</button></div>
+    <pre id="snippet" aria-label="断点附近的源码"></pre>
+   </div>
+   <div class="watch">
+    <h3>在 Watches 里观察　<button id="watchCopy" class="textlink">复制表达式</button></h3>
+    <code id="exp"></code>
+    <p id="out"></p><p id="why"></p>
+   </div>
+  </div>
+  <div id="scope"><b>练习范围</b><span id="intro"></span><b>源码入口</b><code id="api"></code></div>
+  <details id="browser"><summary>从页面发送到收到回复，浏览器端怎么跟？</summary>
+   <p>离线脚本只模拟页面请求。下面的 Vue 断点用于已启动前后端、已登录的真实页面，编辑器与浏览器需要加载对应源码。</p>
+   <ol>
+    <li>从 <code>/chat</code> 统一聊天页输入问题。打开 <code>frontend/src/views/UnifiedChatView.vue</code>，在第 222 行看 <code>text</code>，第 241 行看请求地址。Network 中确认 <code>POST /api/v1/chat/stream</code> 和请求体里的 message、session_id。</li>
+    <li>后端由 <code>backend/main.py:79</code>、<code>backend/api/router.py:11</code> 和 <code>unified_chat.py:294</code> 拼成路径。用户身份由 <code>backend/dependencies.py:71</code> 返回。如返回 401，先核对登录状态。</li>
+    <li>前端第 281 行加条件 <code>['routing_decision','guidance','pipeline_plan','meta','error'].includes(evt.type)</code>，查看 <code>evt</code>。第 298 行累加文字，第 317 行记录回答元数据，第 331 行在连接结束后决定展示什么。</li>
+    <li>问答在当前页面回答。简历、试卷和面试按第 47–55 行的按钮跳到专页。求职计划走 <code>PipelinePlanCard.vue:43</code>，两步各自可点。澄清只显示追问。</li>
+    <li>如果是从侧边栏直接打开问答页，会命中 <code>QAChatView.vue:233</code> 的 <code>/api/v1/qa/chat/stream</code>，没有统一路由这一步。</li>
+   </ol>
+  </details>
+  <details id="all"><summary id="allTitle"></summary><ol id="list"></ol></details>
+  <details id="try"><summary>再做一次对照实验</summary><p id="experiment"></p></details>
+ </section>
+ <div id="more"></div>
+ <div class="footer"><span>离线练习 · 使用模拟外部服务 · 源码版本 ffd5475</span><div class="actions"><a href="README.md">阅读指南</a>　<a href="eduagent.opml" download>下载 OPML 导图</a></div></div>
+</main>
+<dialog id="help">
+ <h2>在 PyCharm 跟到第一个断点</h2>
+ <ol>
+  <li>打开 EduAgent 项目，选择 <code>EduAgentEnv/bin/python</code> 解释器。工作目录用项目根目录。</li>
+  <li>打开 <code id="helpFile"></code>，在指定行号左侧点出红点。<span id="helpStops"></span></li>
+  <li>新建 Python 运行配置，脚本选 <code>docs/learning/debug_eduagent.py</code>。在 Script parameters 只填 <code id="helpArg"></code>，选择 <strong>Debug</strong>。留空默认执行 intent_qa，从统一聊天入口开始。</li>
+  <li>程序停在高亮行执行之前。把右侧表达式粘到 Watches。用 Step Over 执行一行，用 Resume Program 直接到下个断点。若换了路线，记得改参数并重新 Debug。</li>
+ </ol>
+ <p class="fine">也可以先在项目根目录运行命令，核对控制台输出。</p>
+ <pre id="helpCmd"></pre>
+ <div class="actions"><button class="btn" id="copy2">复制命令</button><button class="btn main" id="close">回到导图</button></div>
+</dialog>
+<script id="data" type="application/json">[
+ {
+  "id": "rag",
+  "name": "智能问答",
+  "sub": "QA",
+  "goal": "“课程里的 Redis 是什么？”如何变成有来源的回答？",
+  "intro": "从 chat 函数直接进 QA 图。先固定检索分数为 0.75，理解节点怎样交接。想进入真实检索函数，再切到知识点里的「混合检索」。",
+  "api": "backend/api/v1/qa.py:70 · POST /api/v1/qa/chat",
+  "experiment": "换成 general 问“你好”，第 2 步会得到 GENERAL，随后就跳过检索。",
+  "steps": [
+   {
+    "label": "接收问题",
+    "path": "backend/api/v1/qa.py",
+    "line": 70,
+    "watch": "initial_state['messages'][0].content",
+    "value": "课程里的 Redis 是什么？",
+    "why": "输入只有一条用户消息。先在这行打断点，再 Debug。此时图还没运行，query_type 的 PRECISE 只是初始值。",
+    "fn": "chat()",
+    "code": [
+     [
+      69,
+      "try:"
+     ],
+     [
+      70,
+      "    result = await graph.ainvoke(initial_state, config=config)"
+     ],
+     [
+      71,
+      "except Exception as e:"
+     ]
+    ]
+   },
+   {
+    "label": "问题分类",
+    "path": "backend/agents/qa/graph.py",
+    "line": 30,
+    "watch": "qt",
+    "value": "PRECISE",
+    "why": "先看 nodes.py:275 命中的“课程”关键词，再看条件边。这个具体问题走 retrieve。模糊问题会先走 HyDE，宽泛问题会先改写成多个问题。",
+    "fn": "_route_by_query_type()",
+    "code": [
+     [
+      29,
+      "qt = state.get(\"query_type\", \"PRECISE\").upper()"
+     ],
+     [
+      30,
+      "if qt == \"GENERAL\" and state.get(\"enable_web_search\", False):"
+     ],
+     [
+      31,
+      "    return \"GENERAL_WEB\""
+     ]
+    ]
+   },
+   {
+    "label": "检索资料",
+    "path": "backend/agents/qa/nodes.py",
+    "line": 450,
+    "watch": "confidence, is_high_confidence",
+    "value": "(0.75, True)",
+    "why": "这次用固定片段和分数代替 retrieve。看第 447–448 行，首条精排分数达到 0.75 就视为高置信度。",
+    "fn": "retrieve_node()",
+    "code": [
+     [
+      449,
+      ""
+     ],
+     [
+      450,
+      "logger.info("
+     ],
+     [
+      451,
+      "    \"retrieve.done\","
+     ]
+    ]
+   },
+   {
+    "label": "选择分支",
+    "path": "backend/agents/qa/graph.py",
+    "line": 44,
+    "watch": "state['is_high_confidence']",
+    "value": "True → high → generate_rag",
+    "why": "节点返回值已合入 state。对照 graph.py:102 的条件边，看字符串 high 如何对应到生成节点。",
+    "fn": "_route_by_confidence()",
+    "code": [
+     [
+      43,
+      "\"\"\""
+     ],
+     [
+      44,
+      "if state.get(\"is_high_confidence\", False):"
+     ],
+     [
+      45,
+      "    return \"high\""
+     ]
+    ]
+   },
+   {
+    "label": "组织回答",
+    "path": "backend/agents/qa/nodes.py",
+    "line": 505,
+    "watch": "rag_prompt, sources",
+    "value": "提示词含 Redis 资料，来源为 ['缓存讲义']",
+    "why": "原问题和命中片段被放在同一条 HumanMessage 里。这里先看输入，等下一步再看模型的回复。",
+    "fn": "generate_rag_node()",
+    "code": [
+     [
+      504,
+      ""
+     ],
+     [
+      505,
+      "llm = get_llm(\"qa\", streaming=True)"
+     ],
+     [
+      506,
+      "response = await llm.ainvoke(llm_messages)"
+     ]
+    ]
+   },
+   {
+    "label": "返回结果",
+    "path": "backend/api/v1/qa.py",
+    "line": 78,
+    "watch": "result['answer_mode'], len(result['messages'])",
+    "value": "('rag', 2)",
+    "why": "经过 save_memory 后回到接口，一问一答已经合并。对照 result['sources']，检查讲义来源是否随回答返回。",
+    "fn": "chat()",
+    "code": [
+     [
+      77,
+      "print(f'response: {result}')"
+     ],
+     [
+      78,
+      "return ChatResponse("
+     ],
+     [
+      79,
+      "    session_id=req.session_id,"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "resume_full",
+  "name": "简历审查",
+  "sub": "Resume",
+  "goal": "一页简历如何得到 83 分？",
+  "intro": "从模拟 PDF 解析结果开始，运行全部 8 个节点。模型和数据库用替身，文件上传与下载在项目的本地模式下直接跳过。",
+  "api": "backend/api/v1/resume.py:120 · 后台任务",
+  "experiment": "先算 90 × 0.30 + 80 × 0.70，再核对总分。开启第 243 行的断点可看见六个任务如何同时启动。",
+  "steps": [
+   {
+    "label": "读取简历",
+    "path": "backend/agents/resume/nodes.py",
+    "line": 100,
+    "watch": "page_count, raw_text[:30]",
+    "value": "1 页，文本含简历内容",
+    "why": "练习在 agents_lab.py 调用 build_resume_graph().ainvoke。查看单页原文如何成为 raw_text，供后续结构化抽取。",
+    "fn": "extract_text_node()",
+    "code": [
+     [
+      99,
+      "raw_text, page_count = result[\"raw_text\"], result[\"page_count\"]"
+     ],
+     [
+      100,
+      "if len(raw_text.strip()) < 200:               # 疑似扫描件/图片 PDF，仅告警"
+     ],
+     [
+      101,
+      "    logger.warning(\"extract_text.text_too_short\", text_length=len(raw_text.strip()))"
+     ]
+    ]
+   },
+   {
+    "label": "抽取字段",
+    "path": "backend/agents/resume/nodes.py",
+    "line": 184,
+    "watch": "raw_dict['name'], raw_dict['skills_list']",
+    "value": "小林 · Redis、FastAPI",
+    "why": "模型返回的 JSON 已转换成字典。单步执行这行，查看 ResumeStructured 怎样校验并补齐字段。",
+    "fn": "extract_structured_node()",
+    "code": [
+     [
+      183,
+      "# Pydantic 验证 + 补全缺失字段"
+     ],
+     [
+      184,
+      "structured_dict = ResumeStructured(**raw_dict).model_dump()"
+     ],
+     [
+      185,
+      "break"
+     ]
+    ]
+   },
+   {
+    "label": "六维评分",
+    "path": "backend/agents/resume/nodes.py",
+    "line": 244,
+    "watch": "[d['score'] for d in dimension_scores]",
+    "value": "[90, 80, 80, 80, 80, 80]",
+    "why": "六个评审任务在一个节点里通过 asyncio.gather 并行执行。查看项目深度对应的权重 0.30。",
+    "fn": "run_six_dimensions_node()",
+    "code": [
+     [
+      243,
+      "dimension_scores = await asyncio.gather(*tasks)              # 并行"
+     ],
+     [
+      244,
+      "weighted_score = sum(d[\"score\"] * d[\"weight\"] for d in dimension_scores)"
+     ],
+     [
+      245,
+      "logger.info(\"six_dimensions.done\", weighted_score=round(weighted_score, 2),"
+     ]
+    ]
+   },
+   {
+    "label": "加权汇总",
+    "path": "backend/agents/resume/nodes.py",
+    "line": 247,
+    "watch": "round(weighted_score, 2)",
+    "value": "83.0",
+    "why": "第一个维度比其余维度多 10 分，权重为 0.30，最终高出 3 分。",
+    "fn": "run_six_dimensions_node()",
+    "code": [
+     [
+      246,
+      "            scores={d[\"key\"]: d[\"score\"] for d in dimension_scores})"
+     ],
+     [
+      247,
+      "return {\"dimension_scores\": list(dimension_scores), \"weighted_score\": round(weighted_score, 2)}"
+     ],
+     [
+      248,
+      ""
+     ]
+    ]
+   },
+   {
+    "label": "生成建议",
+    "path": "backend/agents/resume/nodes.py",
+    "line": 352,
+    "watch": "weighted_score, high_issues_text",
+    "value": "总分 83，示例没有高优先级问题",
+    "why": "诊断节点的输出和评分一起进入摘要提示词。查看 prompt，确认岗位和分数都出现了。",
+    "fn": "generate_summary_node()",
+    "code": [
+     [
+      351,
+      ")"
+     ],
+     [
+      352,
+      "structured_llm = get_structured_llm(\"resume\", ResumeSummary)"
+     ],
+     [
+      353,
+      "summary_dict = None"
+     ]
+    ]
+   },
+   {
+    "label": "保存报告",
+    "path": "backend/agents/resume/nodes.py",
+    "line": 394,
+    "watch": "structured_output['review_id'], structured_output['weighted_score']",
+    "value": "('r1', 83.0)",
+    "why": "结构化信息、各维评分、问题与建议已经打包。下一步只记录模拟写入，不会修改实际简历表。",
+    "fn": "save_results_node()",
+    "code": [
+     [
+      393,
+      ""
+     ],
+     [
+      394,
+      "async with AsyncSessionLocal() as session:        # 用统一的 SQLAlchemy 异步会话"
+     ],
+     [
+      395,
+      "    try:"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "exam_full",
+  "name": "试卷批改",
+  "sub": "Exam",
+  "goal": "教师把简答题从 5 分改到 8 分，系统如何恢复并发布？",
+  "intro": "用三道模拟题运行 9 个节点。文件、题库、模型和发布写库均模拟，暂停、恢复、改分逻辑由项目代码执行。",
+  "api": "backend/api/v1/exam.py:191 提交 · :476 教师恢复",
+  "experiment": "在第 4 步停下后按 Resume。图会回到调用方，执行 Command 后再停一次。这是两种不同的暂停。",
+  "steps": [
+   {
+    "label": "读取答卷",
+    "path": "backend/agents/exam/nodes.py",
+    "line": 193,
+    "watch": "len(parsed_questions)",
+    "value": "3",
+    "why": "模拟 Word 解析器只提供题号和作答。load_questions_meta 接着用题号补齐题型、标准答案和分值。",
+    "fn": "parse_word_node()",
+    "code": [
+     [
+      192,
+      ""
+     ],
+     [
+      193,
+      "return {\"parsed_questions\": parsed_questions}"
+     ],
+     [
+      194,
+      ""
+     ]
+    ]
+   },
+   {
+    "label": "三轨批改",
+    "path": "backend/agents/exam/nodes.py",
+    "line": 598,
+    "watch": "[len(track) for track in raw]",
+    "value": "[1, 1, 1]",
+    "why": "客观、简答和代码题分别进入三个协程。检查 raw 中的分数，找出被标记为需要复核的简答题。",
+    "fn": "run_three_tracks_node()",
+    "code": [
+     [
+      597,
+      ""
+     ],
+     [
+      598,
+      "objective_results  = raw[0] if not isinstance(raw[0], Exception) else []"
+     ],
+     [
+      599,
+      "subjective_results = raw[1] if not isinstance(raw[1], Exception) else []"
+     ]
+    ]
+   },
+   {
+    "label": "汇总预评",
+    "path": "backend/agents/exam/nodes.py",
+    "line": 653,
+    "watch": "summary['total_score'], summary['needs_review_count']",
+    "value": "(20, 1)",
+    "why": "三题满分 25，预评为 20。先记下第 2 题的 5 分，稍后和最终分数比较。",
+    "fn": "aggregate_results_node()",
+    "code": [
+     [
+      652,
+      ""
+     ],
+     [
+      653,
+      "logger.info("
+     ],
+     [
+      654,
+      "    \"aggregate_results.done\","
+     ]
+    ]
+   },
+   {
+    "label": "暂停审核",
+    "path": "backend/agents/exam/nodes.py",
+    "line": 836,
+    "watch": "display_data['pre_review_summary']['total_score']",
+    "value": "20 · 本行会命中两次",
+    "why": "第一次执行 interrupt 后图暂停并返回。恢复时节点从头执行，第二次停到此行后继续即可取到教师决定。",
+    "fn": "teacher_review_node()",
+    "code": [
+     [
+      835,
+      "# interrupt() 在此暂停图执行"
+     ],
+     [
+      836,
+      "teacher_decision = interrupt(display_data)"
+     ],
+     [
+      837,
+      ""
+     ]
+    ]
+   },
+   {
+    "label": "恢复改分",
+    "path": "docs/learning/agents_lab.py",
+    "line": 134,
+    "watch": "decision['modifications'][0], config",
+    "value": "q2 → 8 分 · thread_id 为 lab-exam",
+    "why": "沿用原线程标识，提交 Command(resume=decision)。再次经过 836 行后，可在 exam/nodes.py:891 查看 all_results[idx]['final_score']。",
+    "fn": "_exam()",
+    "code": [
+     [
+      133,
+      "                \"modifications\": [{\"question_id\": \"q2\", \"new_score\": 8, \"comment\": \"酌情加分\"}]}"
+     ],
+     [
+      134,
+      "    final = await graph.ainvoke(Command(resume=decision), config)"
+     ],
+     [
+      135,
+      "print(\"复核后总分\", final[\"structured_output\"][\"final_score\"], \"模拟发布\", final[\"published\"])"
+     ]
+    ]
+   },
+   {
+    "label": "发布结果",
+    "path": "backend/agents/exam/nodes.py",
+    "line": 989,
+    "watch": "total_final, full_score",
+    "value": "(23, 25)",
+    "why": "最终总分按 final_score 重算，增加 3 分。回到 agents_lab.py 可见 final['published'] 为 True，数据库为练习替身。",
+    "fn": "publish_results_node()",
+    "code": [
+     [
+      988,
+      ""
+     ],
+     [
+      989,
+      "logger.info("
+     ],
+     [
+      990,
+      "    \"publish_results.done\","
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "interview_full",
+  "name": "模拟面试",
+  "sub": "Interview",
+  "goal": "四轮输入里，面试官何时追问、何时出报告？",
+  "intro": "固定输入为“开始”→“我用过 Redis。”→回答缓存的作用→“结束面试”。真实图跨轮运行。题目、模型、数据库与摘要服务均为替身。",
+  "api": "backend/api/v1/interview.py:98 开场 · :152 后续回答",
+  "experiment": "这组输入在技术阶段主动结束。要对比正常进入项目阶段，另跑 interview，在 interview/nodes.py:327 观察 should_advance。",
+  "steps": [
+   {
+    "label": "开始对话",
+    "path": "docs/learning/agents_lab.py",
+    "line": 170,
+    "watch": "answer, config['configurable']['thread_id']",
+    "value": "第一轮为“开始”，四轮沿用同一个 ID",
+    "why": "每次只发送本轮消息，历史、题库和计数由检查点恢复。第 172 行可以核对每次返回的总消息数。",
+    "fn": "_interview()",
+    "code": [
+     [
+      169,
+      "state[\"messages\"] = [HumanMessage(content=answer)]"
+     ],
+     [
+      170,
+      "result = await graph.ainvoke(state, config)"
+     ],
+     [
+      171,
+      "stage = result[\"current_stage\"]"
+     ]
+    ]
+   },
+   {
+    "label": "判断阶段",
+    "path": "backend/agents/interview/graph.py",
+    "line": 24,
+    "watch": "state['current_stage']",
+    "value": "warmup → tech_base → tech_base → finished",
+    "why": "四轮都会经过这里。前 3 轮进入评估与回复，最后一轮直接进入生成报告。",
+    "fn": "_route_after_check_stage()",
+    "code": [
+     [
+      23,
+      "\"\"\""
+     ],
+     [
+      24,
+      "if state.get(\"current_stage\") == InterviewStage.FINISHED.value:"
+     ],
+     [
+      25,
+      "    return \"generate_report\""
+     ]
+    ]
+   },
+   {
+    "label": "回答追问",
+    "path": "backend/agents/interview/nodes.py",
+    "line": 627,
+    "watch": "quality, should_followup",
+    "value": "第三轮为 ('excellent', True)",
+    "why": "有当前题、追问少于两次且评估优秀，就沿本题追问。注意观察 current_q 和 followup_count。",
+    "fn": "_respond_tech_base()",
+    "code": [
+     [
+      626,
+      ""
+     ],
+     [
+      627,
+      "if should_followup:                                  # 路径2·追问当前题"
+     ],
+     [
+      628,
+      "    tech_stack_str = \", \".join(current_q.get(\"tags\", []))  # 把标签拼成技术栈串"
+     ]
+    ]
+   },
+   {
+    "label": "主动结束",
+    "path": "backend/agents/interview/nodes.py",
+    "line": 306,
+    "watch": "latest_student_msg, is_forced_end",
+    "value": "第四轮为 ('结束面试', True)",
+    "why": "用条件断点 is_forced_end 过滤前三轮。该关键词让阶段提前进入 finished，绕过余下常规阶段。",
+    "fn": "check_stage_node()",
+    "code": [
+     [
+      305,
+      ""
+     ],
+     [
+      306,
+      "if is_forced_end:                                   # 触发强制结束"
+     ],
+     [
+      307,
+      "    logger.info(\"check_stage.forced_to_finished\", reason=\"keyword_or_max_turns\")"
+     ]
+    ]
+   },
+   {
+    "label": "生成报告",
+    "path": "backend/agents/interview/nodes.py",
+    "line": 855,
+    "watch": "overall_score, len(report_dict['dimensions'])",
+    "value": "(82, 5)",
+    "why": "查看模型提供的五项评估和综合分，随后经过 save_report 和 save_memory。本案例没有验证真实数据库。",
+    "fn": "generate_report_node()",
+    "code": [
+     [
+      854,
+      ""
+     ],
+     [
+      855,
+      "logger.info("
+     ],
+     [
+      856,
+      "    \"generate_report.done\","
+     ]
+    ]
+   },
+   {
+    "label": "核对历史",
+    "path": "docs/learning/agents_lab.py",
+    "line": 173,
+    "watch": "len(result['messages']), result['followup_count']",
+    "value": "(8, 1)",
+    "why": "四次用户输入和四次系统回复都已合入，期间发生一次追问。对照第 172 行累积的 2、4、6、8 条消息。",
+    "fn": "_interview()",
+    "code": [
+     [
+      172,
+      "        print(answer, stage, \"消息\", len(result[\"messages\"]), \"追问\", result[\"followup_count\"])"
+     ],
+     [
+      173,
+      "print(\"报告分数\", result[\"report\"][\"overall_score\"])"
+     ],
+     [
+      174,
+      "assert stage == \"finished\" and len(result[\"messages\"]) == 8"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "hybrid",
+  "name": "混合检索",
+  "sub": "Hybrid",
+  "goal": "同一问题怎样找到讲义，又为什么会改变排序？",
+  "intro": "运行 hybrid，输入与 QA 练习一致。真实代码组装两路请求并处理精排。向量、Milvus 返回的融合候选和模型分数均为预设值，未执行服务端检索。",
+  "api": "backend/agents/qa/nodes.py:423 → backend/core/reranker.py:29",
+  "experiment": "在 dashscope.py:74 首次停下时，在调试控制台执行 scores[1] = 0.74，再取消该断点继续。首分低于 0.75，结果会变成 llm_direct。",
+  "steps": [
+   {
+    "label": "接收查询",
+    "path": "backend/agents/qa/nodes.py",
+    "line": 423,
+    "watch": "query_text, recall_top_k",
+    "value": "('课程里的 Redis 是什么？', 8)",
+    "why": "PRECISE 直接查原问题。接下来同步检索在工作线程执行，提前在 reranker.py 打断点后按 Resume。普通 rag 练习会跳过它。",
+    "fn": "retrieve_node()",
+    "code": [
+     [
+      422,
+      ""
+     ],
+     [
+      423,
+      "merged, _ = await loop.run_in_executor("
+     ],
+     [
+      424,
+      "    None,"
+     ]
+    ]
+   },
+   {
+    "label": "稠密向量",
+    "path": "backend/core/reranker.py",
+    "line": 30,
+    "watch": "len(dense), dense[:3]",
+    "value": "(1024, [1.0, 0.0, 0.0])",
+    "why": "语义检索分支。第 29 行按 query 模式请求百炼，真实客户端校验维度。练习向量只用来观察形状，无法衡量真实语义相似度。",
+    "fn": "retrieve()",
+    "code": [
+     [
+      29,
+      "dense = dashscope.embed([query], \"query\")[0]"
+     ],
+     [
+      30,
+      "kb = KnowledgeBaseClient()"
+     ],
+     [
+      31,
+      "candidates = kb._hybrid_search("
+     ]
+    ]
+   },
+   {
+    "label": "稀疏向量",
+    "path": "backend/core/knowledge_base.py",
+    "line": 35,
+    "watch": "tokens",
+    "value": "['课程', '程里', '里的', 'redis', '是什', '什么']",
+    "why": "关键词分支。英文转小写，中文取相邻双字。第 31–36 行按词频构造哈希索引并归一化，得到 6 个非零项。项目这里没有调用 BM25。",
+    "fn": "keyword_vector()",
+    "code": [
+     [
+      34,
+      ")"
+     ],
+     [
+      35,
+      "norm = math.sqrt(sum(count**2 for count in counts.values()))"
+     ],
+     [
+      36,
+      "return {idx: count / norm for idx, count in counts.items()}"
+     ]
+    ]
+   },
+   {
+    "label": "双路召回",
+    "path": "backend/core/knowledge_base.py",
+    "line": 222,
+    "watch": "dense_req.param['metric_type'], sparse_req.param['metric_type'], filters",
+    "value": "COSINE、IP，租户 lab，课程 redis",
+    "why": "稠密向量查 embedding，稀疏向量查 sparse_embedding。两路各取最多 8 条，使用相同过滤条件。第 225 行向 Milvus 传入权重 0.7 和 0.3。",
+    "fn": "_hybrid_search()",
+    "code": [
+     [
+      221,
+      "# 两路结果在 Milvus 服务端并行检索，融合后返回"
+     ],
+     [
+      222,
+      "results = self._client.hybrid_search("
+     ],
+     [
+      223,
+      "    collection_name=COLLECTION_NAME,"
+     ]
+    ]
+   },
+   {
+    "label": "融合候选",
+    "path": "backend/core/reranker.py",
+    "line": 41,
+    "watch": "[(d['metadata']['source_name'], d['score']) for d in candidates]",
+    "value": "数据库概论 0.88 排第一，缓存讲义 0.81 排第二",
+    "why": "可先停在 hybrid_lab.py:17 看 ranker.dict()。服务端按两路请求融合，本练习直接模拟 4 条候选。这里的融合分数不会直接拿去跟 0.75 比。",
+    "fn": "retrieve()",
+    "code": [
+     [
+      40,
+      "texts = [doc[\"content\"] for doc in candidates]"
+     ],
+     [
+      41,
+      "scores = dashscope.rerank(query, texts, rerank_top_k)"
+     ],
+     [
+      42,
+      "ranked = ["
+     ]
+    ]
+   },
+   {
+    "label": "二次精排",
+    "path": "backend/core/dashscope.py",
+    "line": 74,
+    "watch": "scores, limit",
+    "value": "({0: 0.12, 1: 0.92, 2: 0.68}, 3)",
+    "why": "百炼精排接口单独评估问题与候选正文。键是原候选的下标，1 指原来的第二条。降序后第 1 号候选排到最前。",
+    "fn": "rerank()",
+    "code": [
+     [
+      73,
+      "    scores[index] = score"
+     ],
+     [
+      74,
+      "return sorted(scores.items(), key=lambda pair: pair[1], reverse=True)[:limit]"
+     ]
+    ]
+   },
+   {
+    "label": "选择回答",
+    "path": "backend/agents/qa/nodes.py",
+    "line": 450,
+    "watch": "confidence, is_high_confidence, ranked_chunks[0]['metadata']['source_name']",
+    "value": "(0.92, True, '缓存讲义')",
+    "why": "先在 reranker.py:48 看 ranked[0].original_index 为 1。返回节点后用第一条精排分数与 0.75 比较，再到 graph.py:44 选择 RAG 回答。",
+    "fn": "retrieve_node()",
+    "code": [
+     [
+      449,
+      ""
+     ],
+     [
+      450,
+      "logger.info("
+     ],
+     [
+      451,
+      "    \"retrieve.done\","
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "short",
+  "name": "短期记忆",
+  "sub": "Checkpoint",
+  "goal": "重建图后怎样记得上一句？模型能看见多少条？",
+  "intro": "脚本向 A、A、B、C 四次发问。A 是连续两轮，B 是新会话，C 预放 11 轮历史。每次都重建 QA 图，检索与模型结果固定。",
+  "api": "backend/agents/qa/state.py:17 · backend/agents/qa/graph.py:130",
+  "experiment": "先跟 A、A、B 看会话隔离，再将 nodes.py:497 的断点条件设为 len(messages) > 20。比较 C 的完整历史和送给模型的窗口。",
+  "steps": [
+   {
+    "label": "复用检查点",
+    "path": "backend/core/memory.py",
+    "line": 33,
+    "watch": "agent_type, id(_memory_savers[agent_type])",
+    "value": "qa · 同一进程内重复取到同一对象",
+    "why": "每次 build_qa_graph 都会取回同一个 MemorySaver。它在进程内保存图状态，更换空的检查点实例后旧消息就取不到了。",
+    "fn": "get_memory_saver()",
+    "code": [
+     [
+      32,
+      "    logger.info(\"memory.saver_initialized\", agent=agent_type)"
+     ],
+     [
+      33,
+      "return _memory_savers[agent_type]"
+     ],
+     [
+      34,
+      ""
+     ]
+    ]
+   },
+   {
+    "label": "定位会话",
+    "path": "docs/learning/memory_lab.py",
+    "line": 29,
+    "watch": "config['configurable']['thread_id'], len(state['messages'])",
+    "value": "student_s1_session_A → A → B → C，每次输入 1 条",
+    "why": "thread_id 由学生 ID 和会话 ID 拼接。A 的第二次调用能读到历史，切换 B 就取另一份状态。",
+    "fn": "ask()",
+    "code": [
+     [
+      28,
+      "}"
+     ],
+     [
+      29,
+      "result = await graph.ainvoke(state, config=config)"
+     ],
+     [
+      30,
+      "print(config[\"configurable\"][\"thread_id\"], \"回复后消息数\", len(result[\"messages\"]))"
+     ]
+    ]
+   },
+   {
+    "label": "追加消息",
+    "path": "backend/agents/qa/nodes.py",
+    "line": 497,
+    "watch": "len(messages)",
+    "value": "四次依次是 1、3、1、23",
+    "why": "QAState.messages 上的 add_messages 把本轮新消息合入已有记录。第 2 次的 3 条是上轮一问一答加新问题。C 已经有 22 条历史。",
+    "fn": "generate_rag_node()",
+    "code": [
+     [
+      496,
+      "# 再传一次会让问题在上下文里出现两次，影响生成质量。"
+     ],
+     [
+      497,
+      "windowed = trim_messages_to_window(messages[:-1], window_size=10)"
+     ],
+     [
+      498,
+      "for msg in windowed:"
+     ]
+    ]
+   },
+   {
+    "label": "裁剪窗口",
+    "path": "backend/core/memory.py",
+    "line": 101,
+    "watch": "len(dialogue_messages), len(trimmed), trimmed[0].content",
+    "value": "(22, 20, '第2问')",
+    "why": "此断点只在会话 C 命中。RAG 先通过 messages[:-1] 移除当前问题，再保留最近十轮历史。通用闲聊分支的取法不同。",
+    "fn": "trim_messages_to_window()",
+    "code": [
+     [
+      100,
+      ""
+     ],
+     [
+      101,
+      "return system_messages + trimmed"
+     ],
+     [
+      102,
+      ""
+     ]
+    ]
+   },
+   {
+    "label": "模型输入",
+    "path": "backend/agents/qa/nodes.py",
+    "line": 505,
+    "watch": "len(llm_messages), llm_messages[1].content, llm_messages[-2].content",
+    "value": "会话 C 为 (22, '第2问', '第11答')",
+    "why": "设置条件 len(messages) > 20。模型看到 1 条系统消息、20 条历史和 1 条包含本轮问题的 RAG 提示词。",
+    "fn": "generate_rag_node()",
+    "code": [
+     [
+      504,
+      ""
+     ],
+     [
+      505,
+      "llm = get_llm(\"qa\", streaming=True)"
+     ],
+     [
+      506,
+      "response = await llm.ainvoke(llm_messages)"
+     ]
+    ]
+   },
+   {
+    "label": "核对状态",
+    "path": "docs/learning/memory_lab.py",
+    "line": 30,
+    "watch": "len(result['messages'])",
+    "value": "回复后依次是 2、4、2、24",
+    "why": "C 的模型输入只有 22 条，检查点里的问答仍有 24 条。窗口裁剪发生在组装模型输入时，完整消息列表没有被删短。",
+    "fn": "ask()",
+    "code": [
+     [
+      29,
+      "result = await graph.ainvoke(state, config=config)"
+     ],
+     [
+      30,
+      "print(config[\"configurable\"][\"thread_id\"], \"回复后消息数\", len(result[\"messages\"]))"
+     ],
+     [
+      31,
+      "return result"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "long",
+  "name": "长期记忆",
+  "sub": "会话摘要",
+  "goal": "第 10 轮为什么没有自动写摘要？重启后能读回什么？",
+  "intro": "先跑当前代码，再手动重算做对照。这里的长期记忆指同一会话的持久化摘要。SQL 由内存字典模拟，全新 MemorySaver 模拟重启，不会访问真实 PostgreSQL。",
+  "api": "backend/agents/qa/nodes.py:524、773 · scripts/init_db.sql:205",
+  "experiment": "第 1、2 步是当前 QA 行为。第 3 步起由教学脚本主动补做。换到 B 读不到 A 的摘要，当前设计没有跨会话自动共享画像。",
+  "steps": [
+   {
+    "label": "统计消息",
+    "path": "backend/core/memory.py",
+    "line": 121,
+    "watch": "dialogue_count, threshold",
+    "value": "第 10 轮首次为 (19, 10)",
+    "why": "在 QA nodes.py:524 生成回复时，9 轮历史加当前问题只有 19 条。条件要求消息数是 20 的整数倍，19 % 20 不等于 0。",
+    "fn": "should_trigger_summary()",
+    "code": [
+     [
+      120,
+      "#"
+     ],
+     [
+      121,
+      "return dialogue_count % ( threshold * 2 ) == 0 # 每轮 2 条，dialogue_count / 2 = 实际轮数"
+     ],
+     [
+      122,
+      ""
+     ]
+    ]
+   },
+   {
+    "label": "漏掉触发",
+    "path": "backend/agents/qa/nodes.py",
+    "line": 773,
+    "watch": "len(messages), state['should_summarize']",
+    "value": "首次为 (20, False)",
+    "why": "回复已经合入，但上一步的标志仍为 False，连同该 if 下的写库逻辑一起跳过。到 memory_lab.py:53 看 summaries 为 {}。",
+    "fn": "save_memory_node()",
+    "code": [
+     [
+      772,
+      "# ── 条件触发摘要压缩 ─────────────────────────────────────────"
+     ],
+     [
+      773,
+      "if state.get(\"should_summarize\", False):"
+     ],
+     [
+      774,
+      "    msgs_to_compress = trim_messages_to_window(messages, window_size=10)"
+     ]
+    ]
+   },
+   {
+    "label": "手动重算",
+    "path": "docs/learning/memory_lab.py",
+    "line": 58,
+    "watch": "len(result['messages']), after_reply",
+    "value": "教学对照 · (20, True)",
+    "why": "练习在第 56 行把已合并的消息再交给同一判断函数，然后单独调用 save_memory_node。这个补做动作只存在于练习中。",
+    "fn": "long_memory()",
+    "code": [
+     [
+      57,
+      "print(\"重新判断\", after_reply)"
+     ],
+     [
+      58,
+      "await save_memory_node({**result, \"should_summarize\": after_reply})"
+     ],
+     [
+      59,
+      "print(\"模拟摘要表\", summaries)"
+     ]
+    ]
+   },
+   {
+    "label": "压缩摘要",
+    "path": "backend/core/memory.py",
+    "line": 169,
+    "watch": "len(messages), existing_summary, prompt_text[:35]",
+    "value": "20 条，首次没有旧摘要",
+    "why": "保存节点裁剪最近 10 轮。摘要提示词包含旧摘要与本轮待压缩的对话，假模型返回“学员想弄清 Redis 缓存失效条件。”",
+    "fn": "compress_to_summary()",
+    "code": [
+     [
+      168,
+      "llm = get_llm(\"summarize\")"
+     ],
+     [
+      169,
+      "response = await llm.ainvoke([LCHuman(content=prompt_text)])"
+     ],
+     [
+      170,
+      "summary = ("
+     ]
+    ]
+   },
+   {
+    "label": "模拟写库",
+    "path": "backend/agents/qa/nodes.py",
+    "line": 789,
+    "watch": "thread_id, summary",
+    "value": "student_s1_session_A · Redis 缓存失效摘要",
+    "why": "查看 INSERT INTO qa_sessions 和 ON CONFLICT (thread_id)。SQL 执行端由字典替代，回到 memory_lab.py:59 可见写入的键值。",
+    "fn": "save_memory_node()",
+    "code": [
+     [
+      788,
+      "async with session.begin():"
+     ],
+     [
+      789,
+      "    await session.execute("
+     ],
+     [
+      790,
+      "        text(\"\"\""
+     ]
+    ]
+   },
+   {
+    "label": "回读摘要",
+    "path": "backend/agents/qa/nodes.py",
+    "line": 255,
+    "watch": "row, thread_id",
+    "value": "条件 row is not None 时，会话 A 读回一条摘要",
+    "why": "在本行设条件 row is not None。练习在 memory_lab.py:63 更换内存检查点，再以原会话发起查询。读回的是摘要，旧的逐条消息没有恢复。",
+    "fn": "classify_query_node()",
+    "code": [
+     [
+      254,
+      "        )).fetchone()"
+     ],
+     [
+      255,
+      "        existing_summary = row[0] if row else None"
+     ],
+     [
+      256,
+      "except Exception as e:"
+     ]
+    ]
+   },
+   {
+    "label": "注入提示词",
+    "path": "backend/agents/qa/nodes.py",
+    "line": 79,
+    "watch": "summary",
+    "value": "学员想弄清 Redis 缓存失效条件。",
+    "why": "第 79 行把摘要放进系统消息。再看 memory_lab.py:66 的 SUMMARY in system 为 True，回复后只有 2 条新消息。第 69 行的 B 会话读到 None。",
+    "fn": "_build_system_content()",
+    "code": [
+     [
+      78,
+      "if summary:"
+     ],
+     [
+      79,
+      "    content += f\"\\n\\n【学员历史学习摘要】\\n{summary}\""
+     ],
+     [
+      80,
+      "return content"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "index",
+  "name": "知识入库",
+  "sub": "Index",
+  "goal": "检索前，每个讲义片段的两种向量从哪里来？",
+  "intro": "用一份内存里的 Markdown 讲义演示分块与待写入字段。稠密向量为固定数据，关键词向量由源码计算，最终 upsert 被替换。",
+  "api": "scripts/build_knowledge_base.py:140 → backend/core/knowledge_base.py:137",
+  "experiment": "把这里的 document 与混合检索里的 query 对照起来。两个离线案例各自独立，hybrid 不会查询本次准备的临时数据。",
+  "steps": [
+   {
+    "label": "准备文档",
+    "path": "docs/learning/debug_eduagent.py",
+    "line": 24,
+    "watch": "doc.metadata",
+    "value": "{'source': '数据库.md'}",
+    "why": "示例有“缓存”和“过期”两节。这里从已经加载好的文档开始。",
+    "fn": "build_index()",
+    "code": [
+     [
+      23,
+      "               metadata={\"source\": \"数据库.md\"})"
+     ],
+     [
+      24,
+      "parts = split_documents([doc], \"数据库.md\")"
+     ],
+     [
+      25,
+      "vectors = [[1.0] + [0.0] * 1023, [0.0, 1.0] + [0.0] * 1022]"
+     ]
+    ]
+   },
+   {
+    "label": "标题切分",
+    "path": "scripts/build_knowledge_base.py",
+    "line": 123,
+    "watch": "[x.metadata['source_name'] for x in final_chunks]",
+    "value": "数据库 > 缓存、数据库 > 过期",
+    "why": "先按 Markdown 标题划分，再按长度切块。标题路径被保留下来，后面可以用作回答来源。",
+    "fn": "split_markdown_documents()",
+    "code": [
+     [
+      122,
+      "print(f\"  [MD]  分块完成：{len(docs)} 个文件 → {len(final_chunks)} 个 chunk\")"
+     ],
+     [
+      123,
+      "return final_chunks"
+     ],
+     [
+      124,
+      ""
+     ]
+    ]
+   },
+   {
+    "label": "文档编码",
+    "path": "scripts/build_knowledge_base.py",
+    "line": 149,
+    "watch": "len(texts)",
+    "value": "2",
+    "why": "这里走 document 模式，每个片段获得一个 1024 维模拟向量。查询时模式会变成 query。",
+    "fn": "embed_chunks()",
+    "code": [
+     [
+      148,
+      "texts = [chunk.page_content for chunk in chunks]"
+     ],
+     [
+      149,
+      "vectors = dashscope.embed(texts, \"document\")"
+     ],
+     [
+      150,
+      "return ["
+     ]
+    ]
+   },
+   {
+    "label": "构造词向量",
+    "path": "backend/core/knowledge_base.py",
+    "line": 35,
+    "watch": "tokens",
+    "value": "第一节含 redis，第二节含 ttl",
+    "why": "两个片段依次命中。分词和归一化与查询侧共用 keyword_vector，便于同一关键词命中同一维度。",
+    "fn": "keyword_vector()",
+    "code": [
+     [
+      34,
+      ")"
+     ],
+     [
+      35,
+      "norm = math.sqrt(sum(count**2 for count in counts.values()))"
+     ],
+     [
+      36,
+      "return {idx: count / norm for idx, count in counts.items()}"
+     ]
+    ]
+   },
+   {
+    "label": "组装入库",
+    "path": "backend/core/knowledge_base.py",
+    "line": 137,
+    "watch": "[(len(r['embedding']), len(r['sparse_embedding'])) for r in data]",
+    "value": "[(1024, 8), (1024, 7)]",
+    "why": "同一行有两份向量、正文、租户、课程和来源。此处只观察准备提交的请求，真实库没有被修改。",
+    "fn": "upsert_chunks()",
+    "code": [
+     [
+      136,
+      ""
+     ],
+     [
+      137,
+      "self._client.upsert(collection_name=COLLECTION_NAME, data=data)"
+     ],
+     [
+      138,
+      "logger.info(\"knowledge_base.chunks_upserted\", count=len(chunks))"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "stream",
+  "name": "流式输出",
+  "sub": "SSE",
+  "goal": "从图事件到页面文字，每个字怎样发出去？",
+  "intro": "直接消费 QA 流式接口的事件生成器。模拟模型逐字产生“离线回答”。本练习不发 HTTP，前端仅供对照阅读。",
+  "api": "backend/api/v1/qa.py:127 → frontend/src/views/qa/QAChatView.vue:278",
+  "experiment": "统一聊天页走 /api/v1/chat/stream，问答页走 /api/v1/qa/chat/stream。后者才会进入这组断点。",
+  "steps": [
+   {
+    "label": "创建事件流",
+    "path": "backend/api/v1/qa.py",
+    "line": 127,
+    "watch": "req.message",
+    "value": "课程里的 Redis 是什么？",
+    "why": "这里循环读取 LangGraph 事件，会多次命中。第一次确认问题后即可关掉这个断点。",
+    "fn": "event_generator()",
+    "code": [
+     [
+      126,
+      "try:"
+     ],
+     [
+      127,
+      "    async for event in graph.astream_events("
+     ],
+     [
+      128,
+      "        initial_state, config=config, version=\"v2\""
+     ]
+    ]
+   },
+   {
+    "label": "推送进度",
+    "path": "backend/api/v1/qa.py",
+    "line": 135,
+    "watch": "node, evt",
+    "value": "classify_query 或 retrieve · on_chain_start",
+    "why": "只把已配置进度文案的节点转换成 progress。可能出现同名进度事件。",
+    "fn": "event_generator()",
+    "code": [
+     [
+      134,
+      "if evt == \"on_chain_start\" and node in _PROGRESS_LABELS:"
+     ],
+     [
+      135,
+      "    yield {"
+     ],
+     [
+      136,
+      "        \"data\": json.dumps("
+     ]
+    ]
+   },
+   {
+    "label": "推送文字",
+    "path": "backend/api/v1/qa.py",
+    "line": 145,
+    "watch": "node, chunk.content",
+    "value": "generate_rag · 离、线、回、答",
+    "why": "只转发回答节点的模型片段。前端在 QAChatView.vue:278 把每次的内容追加到已有文字。",
+    "fn": "event_generator()",
+    "code": [
+     [
+      144,
+      "chunk = event[\"data\"].get(\"chunk\")"
+     ],
+     [
+      145,
+      "if chunk and chunk.content:"
+     ],
+     [
+      146,
+      "    yield {"
+     ]
+    ]
+   },
+   {
+    "label": "返回来源",
+    "path": "backend/api/v1/qa.py",
+    "line": 178,
+    "watch": "answer_mode, confidence, sources",
+    "value": "('rag', 0.75, ['缓存讲义'])",
+    "why": "从生成节点结束事件提取模式、置信度与来源，统一组成 meta 帧。",
+    "fn": "event_generator()",
+    "code": [
+     [
+      177,
+      "# ── 元数据帧（流结束后一次性推送）──────────────────────"
+     ],
+     [
+      178,
+      "yield {"
+     ],
+     [
+      179,
+      "    \"data\": json.dumps("
+     ]
+    ]
+   },
+   {
+    "label": "发送结束",
+    "path": "backend/api/v1/qa.py",
+    "line": 190,
+    "watch": "req.session_id",
+    "value": "stream",
+    "why": "生成器发出 done，练习脚本随后结束。检查控制台最后两类事件依次是 meta 和 done。",
+    "fn": "event_generator()",
+    "code": [
+     [
+      189,
+      "}"
+     ],
+     [
+      190,
+      "yield {\"data\": json.dumps({\"type\": \"done\"})}"
+     ],
+     [
+      191,
+      ""
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "pipeline",
+  "name": "多步编排",
+  "sub": "Pipeline",
+  "goal": "简历多少分才会继续进入面试？",
+  "intro": "调用真实的 Orchestrator.handle，分别让简历步骤返回 59 分和 60 分。替换单 Agent 的执行结果，只验证流程和数据传递。",
+  "api": "backend/core/orchestrator.py:148、253、280",
+  "experiment": "统一聊天里的 multi_agent 分支只展示计划。观察实际的分数判断要用 pipeline 参数。",
+  "steps": [
+   {
+    "label": "选择模式",
+    "path": "backend/core/orchestrator.py",
+    "line": 148,
+    "watch": "request.pipeline_mode",
+    "value": "True",
+    "why": "请求明确指定流水线模式，接下来运行 _run_pipeline。",
+    "fn": "handle()",
+    "code": [
+     [
+      147,
+      "try:"
+     ],
+     [
+      148,
+      "    if request.pipeline_mode:                    # 强制串联模式"
+     ],
+     [
+      149,
+      "        # 前端\"求职全流程辅导\"按钮等直接触发"
+     ]
+    ]
+   },
+   {
+    "label": "选择顺序",
+    "path": "backend/core/orchestrator.py",
+    "line": 229,
+    "watch": "[x.value for x in agent_sequence]",
+    "value": "['resume', 'interview']",
+    "why": "默认求职流程先审简历，再根据评分决定是否进行面试。",
+    "fn": "_run_pipeline()",
+    "code": [
+     [
+      228,
+      "agent_sequence = self._pipelines[pipeline_key]   # 取出该 Pipeline 的 Agent 执行顺序"
+     ],
+     [
+      229,
+      "result = PipelineResult()                        # 准备收集各步结果"
+     ],
+     [
+      230,
+      ""
+     ]
+    ]
+   },
+   {
+    "label": "执行步骤",
+    "path": "backend/core/orchestrator.py",
+    "line": 253,
+    "watch": "step_request.agent_type.value, step_request.context.get('resume_review_id')",
+    "value": "第一次为 ('resume', None)",
+    "why": "观察同一位置第二次执行的上下文。只有进入面试后才能看到前一步的 r1。",
+    "fn": "_run_pipeline()",
+    "code": [
+     [
+      252,
+      ""
+     ],
+     [
+      253,
+      "step_response = await self._run_single_agent(step_request)  # 复用单 Agent 直达跑这一步"
+     ],
+     [
+      254,
+      "print(f'step_response77777={step_response}')"
+     ]
+    ]
+   },
+   {
+    "label": "分数判断",
+    "path": "backend/core/orchestrator.py",
+    "line": 280,
+    "watch": "score, current_context['resume_review_id']",
+    "value": "依次为 (59, 'r1') 和 (60, 'r1')",
+    "why": "低于 60 会 break。第二次刚好 60，回到第 253 行看到 interview 和 r1。",
+    "fn": "_run_pipeline()",
+    "code": [
+     [
+      279,
+      "score = step_response.structured.get(\"weighted_score\", 0)"
+     ],
+     [
+      280,
+      "if score < 60:"
+     ],
+     [
+      281,
+      "    logger.info("
+     ]
+    ]
+   },
+   {
+    "label": "合并返回",
+    "path": "backend/core/orchestrator.py",
+    "line": 317,
+    "watch": "list(combined)",
+    "value": "59 分只有 step_1，60 分多出 step_2",
+    "why": "这里只模拟每个 Agent 的返回，整合步骤、分数边界和上下文传递由编排器执行。",
+    "fn": "_aggregate_pipeline()",
+    "code": [
+     [
+      316,
+      ""
+     ],
+     [
+      317,
+      "return AgentResponse("
+     ],
+     [
+      318,
+      "    success=any_success,                         # 任一步成功即 True"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "intent_qa",
+  "name": "问答",
+  "sub": "qa",
+  "goal": "“Redis 是什么？” → 执行 QA 图",
+  "msg": "Redis 是什么？",
+  "mode": "single",
+  "why": "技术知识问答",
+  "out": "执行 QA 图",
+  "end": "routing_decision → progress → token → meta → done",
+  "to": 0,
+  "groups": [
+   {
+    "name": "接收与预判",
+    "first": 0
+   },
+   {
+    "name": "识别意图",
+    "first": 6
+   },
+   {
+    "name": "进入问答图",
+    "first": 12
+   },
+   {
+    "name": "检索与返回",
+    "first": 18
+   }
+  ],
+  "steps": [
+   {
+    "label": "发送请求",
+    "path": "docs/learning/intent_lab.py",
+    "line": 63,
+    "watch": "payload",
+    "value": "message = “Redis 是什么？” · session_id = intent_qa",
+    "why": "在第 63 行左侧打断点，右键 Debug 主脚本。练习向进程内的 FastAPI 发起 POST。真实统一聊天页由 UnifiedChatView.vue:241 发送同样的两个字段。",
+    "fn": "run_intent()",
+    "code": [
+     [
+      62,
+      "async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url=\"http://lab\") as client:"
+     ],
+     [
+      63,
+      "    response = await client.post(\"/api/v1/chat/stream\", json=payload)"
+     ],
+     [
+      64,
+      "    response.raise_for_status()"
+     ]
+    ]
+   },
+   {
+    "label": "接收消息",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 395,
+    "watch": "req.message, req.session_id",
+    "value": "('Redis 是什么？', 'intent_qa')",
+    "why": "FastAPI 已构造 UnifiedChatRequest，message 限 1–2000 个字符。此行返回 SSE 响应，服务器随后迭代 event_generator 才开始判断意图。",
+    "fn": "unified_chat_stream()",
+    "code": [
+     [
+      394,
+      ""
+     ],
+     [
+      395,
+      "return EventSourceResponse(event_generator())     # 用 SSE 响应包装生成器"
+     ],
+     [
+      396,
+      ""
+     ]
+    ]
+   },
+   {
+    "label": "进入规则",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 317,
+    "watch": "req.message",
+    "value": "Redis 是什么？",
+    "why": "这里才开始识别用户意图。用 Step Into 进 _pre_filter，也可以在第 176 行打断点后按 Resume。",
+    "fn": "event_generator()",
+    "code": [
+     [
+      316,
+      "# ── Step 0：规则前置拦截（零 Token，五类模板回复）──────────"
+     ],
+     [
+      317,
+      "pre_reply = _pre_filter(req.message)          # 命中则返回模板字符串，否则 None"
+     ],
+     [
+      318,
+      "if pre_reply is not None:"
+     ]
+    ]
+   },
+   {
+    "label": "清洗文本",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 176,
+    "watch": "t, t_lower",
+    "value": "('Redis 是什么？', 'redis 是什么')",
+    "why": "去掉首尾空白、转小写并去掉尾部标点。问候、感谢、告别用整句匹配，身份与功能询问用正则检查原文 t。",
+    "fn": "_pre_filter()",
+    "code": [
+     [
+      175,
+      "# 类别一：问候（精确匹配整句）"
+     ],
+     [
+      176,
+      "if t_lower in _HELLO_KEYWORDS:"
+     ],
+     [
+      177,
+      "    return _REPLY_HELLO"
+     ]
+    ]
+   },
+   {
+    "label": "判断命中",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 318,
+    "watch": "pre_reply is None",
+    "value": "True · 没有命中模板",
+    "why": "pre_reply 没有可直接返回的文本。接下来第 324 行将原始请求交给 _llm_route，和第 176 行的清洗值区分开。",
+    "fn": "event_generator()",
+    "code": [
+     [
+      317,
+      "pre_reply = _pre_filter(req.message)          # 命中则返回模板字符串，否则 None"
+     ],
+     [
+      318,
+      "if pre_reply is not None:"
+     ],
+     [
+      319,
+      "    yield _sse({\"type\": \"token\", \"content\": pre_reply})  # 模板内容当作一个 token 事件推出"
+     ]
+    ]
+   },
+   {
+    "label": "调用路由",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 324,
+    "watch": "req.message, pre_reply",
+    "value": "('Redis 是什么？', None)",
+    "why": "执行到这里说明规则没命中。Step Into 进入 _llm_route，或在 257 行下断点后按 Resume。此时 decision 还没赋值，要等异步调用返回后再看。",
+    "fn": "event_generator()",
+    "code": [
+     [
+      323,
+      "# ── Step 1：LLM 路由判断 ────────────────────────────"
+     ],
+     [
+      324,
+      "decision = await _llm_route(req.message)      # 得到 _RouteResult（label/agent_type/mode/...）"
+     ],
+     [
+      325,
+      ""
+     ]
+    ]
+   },
+   {
+    "label": "选择模型",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 257,
+    "watch": "message",
+    "value": "Redis 是什么？",
+    "why": "第 324 行调用 _llm_route。此处获取 intent 模型，temperature=0。练习只固定模型输出，提示词拼接、解析、分支判断都由项目执行。",
+    "fn": "_llm_route()",
+    "code": [
+     [
+      256,
+      "try:"
+     ],
+     [
+      257,
+      "    llm = get_llm(\"intent\", temperature=0)       # 取\"intent\"专用模型（3.4 配置），温度0求稳定"
+     ],
+     [
+      258,
+      "    resp = await llm.ainvoke([                    # 调 LLM"
+     ]
+    ]
+   },
+   {
+    "label": "路由提示词",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 258,
+    "watch": "_ROUTE_PROMPT.format(message=message).splitlines()[-1]",
+    "value": "用户输入：Redis 是什么？",
+    "why": "看第 198–211 行的六种标签。把完整表达式 _ROUTE_PROMPT.format(message=message) 放入 Watches，就能看见拼好的提示词和 JSON 格式要求。",
+    "fn": "_llm_route()",
+    "code": [
+     [
+      257,
+      "llm = get_llm(\"intent\", temperature=0)       # 取\"intent\"专用模型（3.4 配置），温度0求稳定"
+     ],
+     [
+      258,
+      "resp = await llm.ainvoke([                    # 调 LLM"
+     ],
+     [
+      259,
+      "    HumanMessage(content=_ROUTE_PROMPT.format(message=message))"
+     ]
+    ]
+   },
+   {
+    "label": "读取 JSON",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 262,
+    "watch": "raw",
+    "value": "{\"label\":\"qa\",\"reason\":\"技术知识问答\"}",
+    "why": "在执行这行之前只有 raw 字符串。Step Over 后再看 parsed 字典。固定返回让每次调试的结果可复现。",
+    "fn": "_llm_route()",
+    "code": [
+     [
+      261,
+      "raw = resp.text.strip()"
+     ],
+     [
+      262,
+      "parsed = json.loads(raw)                      # 解析 LLM 返回的 JSON"
+     ],
+     [
+      263,
+      "label = parsed.get(\"label\", \"qa\").strip().lower()    # 取 label（缺省 qa）"
+     ]
+    ]
+   },
+   {
+    "label": "检查标签",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 266,
+    "watch": "label, reason",
+    "value": "qa · 技术知识问答",
+    "why": "标签已去掉空白并转成小写。合法标签集合是 _VALID_LABELS。缺少 label 默认 qa，未知字符串会在第 268 行被改成 qa。",
+    "fn": "_llm_route()",
+    "code": [
+     [
+      265,
+      ""
+     ],
+     [
+      266,
+      "if label not in _VALID_LABELS:               # LLM 返回了非法 label → 降级 qa"
+     ],
+     [
+      267,
+      "    logger.warning(\"unified_chat.llm_route_unknown_label\", label=label, fallback=\"qa\")"
+     ]
+    ]
+   },
+   {
+    "label": "映射模式",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 277,
+    "watch": "label, _LABEL_TO_AGENT[label].value, _LABEL_TO_MODE[label].value",
+    "value": "('qa', 'qa', 'single')",
+    "why": "label 决定真实分支。single 说明请求只针对一个功能，是否进入业务图还要看后面的代码。",
+    "fn": "_llm_route()",
+    "code": [
+     [
+      276,
+      ""
+     ],
+     [
+      277,
+      "return _RouteResult(                              # 组装路由结果"
+     ],
+     [
+      278,
+      "    label=label,"
+     ]
+    ]
+   },
+   {
+    "label": "发送决策",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 327,
+    "watch": "decision.label, decision.confidence, decision.execution_mode.value",
+    "value": "('qa', 0.85, 'single')",
+    "why": "routing_decision 事件供页面展示，0.85 是第 281 行写死的值。它既不会决定是否检索，也不会与检索阈值 0.75 比较。",
+    "fn": "event_generator()",
+    "code": [
+     [
+      326,
+      "# ── Step 2：推送路由决策卡片（前端显示\"已转接到 XX\"）──────"
+     ],
+     [
+      327,
+      "yield _sse({"
+     ],
+     [
+      328,
+      "    \"type\":           \"routing_decision\","
+     ]
+    ]
+   },
+   {
+    "label": "选择分支",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 340,
+    "watch": "label",
+    "value": "qa → 执行 QA 图",
+    "why": "本次会进入 _stream_qa_agent。它直接运行缓存的 QA 图，绕过普通问答接口 qa.py:70 和 Orchestrator.handle。",
+    "fn": "event_generator()",
+    "code": [
+     [
+      339,
+      "# ── 3a：qa → 流式执行 QA Agent ──────────────────────"
+     ],
+     [
+      340,
+      "if label == \"qa\":"
+     ],
+     [
+      341,
+      "    async for event in _stream_qa_agent(req, current_user):  # 把 QA 的流式事件透传出去"
+     ]
+    ]
+   },
+   {
+    "label": "取 QA 图",
+    "path": "backend/core/orchestrator.py",
+    "line": 101,
+    "watch": "agent_type.value, len(self._agent_graphs)",
+    "value": "新进程里为 ('qa', 0)",
+    "why": "从 unified_chat.py:408 进入编排器的 _get_agent_graph。首次在第 104 行编译 QA 图，以后命中缓存便复用。",
+    "fn": "_get_agent_graph()",
+    "code": [
+     [
+      100,
+      "\"\"\""
+     ],
+     [
+      101,
+      "if agent_type not in self._agent_graphs:        # 缓存里没有 → 首次加载"
+     ],
+     [
+      102,
+      "    if agent_type == AgentType.QA:"
+     ]
+    ]
+   },
+   {
+    "label": "会话状态",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 427,
+    "watch": "config['configurable']['thread_id'], initial_state['course_id']",
+    "value": "('student_student1_session_intent_qa', None)",
+    "why": "thread_id 将学生与会话绑定。此处 PRECISE 只是占位，课程范围为空。循环会重复暂停，第一次看完即可关闭此断点。",
+    "fn": "_stream_qa_agent()",
+    "code": [
+     [
+      426,
+      "# astream_events 流式跑 QA 图，逐事件处理"
+     ],
+     [
+      427,
+      "async for event in graph.astream_events(initial_state, config=config, version=\"v2\"):"
+     ],
+     [
+      428,
+      "    evt  = event[\"event\"]                            # 事件类型"
+     ]
+    ]
+   },
+   {
+    "label": "内部分类",
+    "path": "backend/agents/qa/nodes.py",
+    "line": 280,
+    "watch": "original_query",
+    "value": "Redis 是什么？",
+    "why": "这一步已在 QA 内部。问题没有命中闲聊或“课程、作业”等专业关键词，交给 _determine_rag_strategy 选择查询方式。",
+    "fn": "classify_query_node()",
+    "code": [
+     [
+      279,
+      "    return {**_base, \"query_type\": strategy}"
+     ],
+     [
+      280,
+      "strategy = await _determine_rag_strategy(original_query)"
+     ],
+     [
+      281,
+      "logger.info(\"classify_query.by_relay\", strategy=strategy)"
+     ]
+    ]
+   },
+   {
+    "label": "读取策略",
+    "path": "backend/agents/qa/nodes.py",
+    "line": 191,
+    "watch": "label",
+    "value": "PRECISE",
+    "why": "第二次取 intent 模型读取的是检索策略。GENERAL 表示通用回答，PRECISE 直接检索，VAGUE 先生成假设文档，BROAD 先拆成多个查询。",
+    "fn": "_determine_rag_strategy()",
+    "code": [
+     [
+      190,
+      "label = _get_message_content(resp).strip().upper()"
+     ],
+     [
+      191,
+      "if label in (\"GENERAL\", \"PRECISE\", \"VAGUE\", \"BROAD\"):"
+     ],
+     [
+      192,
+      "    return label"
+     ]
+    ]
+   },
+   {
+    "label": "条件边",
+    "path": "backend/agents/qa/graph.py",
+    "line": 30,
+    "watch": "qt",
+    "value": "PRECISE → retrieve",
+    "why": "看同一文件第 85–94 行的映射。外层 label=qa 选择业务，内层 qt=PRECISE 决定业务内下一节点。",
+    "fn": "_route_by_query_type()",
+    "code": [
+     [
+      29,
+      "qt = state.get(\"query_type\", \"PRECISE\").upper()"
+     ],
+     [
+      30,
+      "if qt == \"GENERAL\" and state.get(\"enable_web_search\", False):"
+     ],
+     [
+      31,
+      "    return \"GENERAL_WEB\""
+     ]
+    ]
+   },
+   {
+    "label": "双路召回",
+    "path": "backend/core/knowledge_base.py",
+    "line": 222,
+    "watch": "len(query_embedding), len(query_sparse), filters",
+    "value": "1024 维、3 项关键词，仅过滤租户 lab",
+    "why": "两路是稠密语义和稀疏关键词。当前请求没有 course_id。项目把 0.7 和 0.3 交给 Milvus，练习直接提供模拟融合候选。",
+    "fn": "_hybrid_search()",
+    "code": [
+     [
+      221,
+      "# 两路结果在 Milvus 服务端并行检索，融合后返回"
+     ],
+     [
+      222,
+      "results = self._client.hybrid_search("
+     ],
+     [
+      223,
+      "    collection_name=COLLECTION_NAME,"
+     ]
+    ]
+   },
+   {
+    "label": "精排分数",
+    "path": "backend/core/reranker.py",
+    "line": 48,
+    "watch": "ranked[0].original_index, confidence",
+    "value": "(1, 0.92)",
+    "why": "原来排第二的“缓存讲义”经过精排升到首位。真实排序代码使用模拟分数。工作线程到这里停住后继续即可回到图。",
+    "fn": "retrieve()",
+    "code": [
+     [
+      47,
+      "logger.info(\"reranker.done\", candidates=len(texts), confidence=confidence)"
+     ],
+     [
+      48,
+      "return ranked, confidence"
+     ]
+    ]
+   },
+   {
+    "label": "回答分支",
+    "path": "backend/agents/qa/graph.py",
+    "line": 44,
+    "watch": "state['is_high_confidence'], state['confidence']",
+    "value": "(True, 0.92)",
+    "why": "QA 节点根据 0.92 ≥ 0.75 选择 generate_rag。用于决策的分数来自精排，路由卡展示的 0.85 不参与。",
+    "fn": "_route_by_confidence()",
+    "code": [
+     [
+      43,
+      "\"\"\""
+     ],
+     [
+      44,
+      "if state.get(\"is_high_confidence\", False):"
+     ],
+     [
+      45,
+      "    return \"high\""
+     ]
+    ]
+   },
+   {
+    "label": "逐字返回",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 439,
+    "watch": "node, chunk.content",
+    "value": "首次为 ('generate_rag', 'R')",
+    "why": "流式事件只透传生成节点的文本。第 433 行还会发送 progress。观察前两个字后取消本行断点，避免每个字都停。",
+    "fn": "_stream_qa_agent()",
+    "code": [
+     [
+      438,
+      "if chunk and chunk.content:"
+     ],
+     [
+      439,
+      "    yield _sse({\"type\": \"token\", \"content\": chunk.content})"
+     ],
+     [
+      440,
+      ""
+     ]
+    ]
+   },
+   {
+    "label": "返回来源",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 458,
+    "watch": "answer_mode, confidence, sources",
+    "value": "rag · 0.92 · 缓存讲义、Redis 入门、数据库概论",
+    "why": "从生成节点结束事件收集元数据，发送 meta。回到第 393 行发送 done，客户端再读取完整事件流。",
+    "fn": "_stream_qa_agent()",
+    "code": [
+     [
+      457,
+      "if answer_mode:"
+     ],
+     [
+      458,
+      "    yield _sse({\"type\": \"meta\", \"answer_mode\": answer_mode, \"confidence\": confidence, \"sources\": sources})"
+     ],
+     [
+      459,
+      ""
+     ]
+    ]
+   },
+   {
+    "label": "核对事件",
+    "path": "docs/learning/intent_lab.py",
+    "line": 72,
+    "watch": "route_model.call_count, roles, milvus.hybrid_search.call_count",
+    "value": "(1, ['intent', 'qa'], 1)",
+    "why": "分别是外层取模型次数、QA 内部取模型顺序、混合检索次数。控制台合并连续同类事件后应看到 routing_decision → progress → token → meta → done。",
+    "fn": "run_intent()",
+    "code": [
+     [
+      71,
+      "roles = [call.args[0] for call in qa_model.call_args_list]"
+     ],
+     [
+      72,
+      "print(\"外层取模型次数\", route_model.call_count, \"QA 内层取模型顺序\", roles)"
+     ],
+     [
+      73,
+      "kinds = (event[\"type\"] for event in events)"
+     ]
+    ]
+   }
+  ],
+  "api": "POST /api/v1/chat/stream · backend/api/v1/unified_chat.py:295",
+  "intro": "用进程内的 FastAPI 运行真实统一路由与 SSE。身份和外部服务模拟，未启动前端。本例继续运行真实 QA 图与检索客户端。",
+  "experiment": "在第 266 行停住，把 label 改为 'unknown' 再继续。观察第 268 行如何将它改为 qa。对比 intent_error，前者 JSON 合法，后者在解析时失败。"
+ },
+ {
+  "id": "intent_rule",
+  "name": "问候",
+  "sub": "规则命中",
+  "goal": "“你好！” → 直接回复模板",
+  "msg": "你好！",
+  "mode": "",
+  "why": "",
+  "out": "直接回复模板",
+  "end": "token → done",
+  "to": 10,
+  "groups": [
+   {
+    "name": "接收与预判",
+    "first": 0
+   },
+   {
+    "name": "模板直答",
+    "first": 5
+   }
+  ],
+  "steps": [
+   {
+    "label": "发送请求",
+    "path": "docs/learning/intent_lab.py",
+    "line": 63,
+    "watch": "payload",
+    "value": "message = “你好！” · session_id = intent_rule",
+    "why": "在第 63 行左侧打断点，右键 Debug 主脚本。练习向进程内的 FastAPI 发起 POST。真实统一聊天页由 UnifiedChatView.vue:241 发送同样的两个字段。",
+    "fn": "run_intent()",
+    "code": [
+     [
+      62,
+      "async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url=\"http://lab\") as client:"
+     ],
+     [
+      63,
+      "    response = await client.post(\"/api/v1/chat/stream\", json=payload)"
+     ],
+     [
+      64,
+      "    response.raise_for_status()"
+     ]
+    ]
+   },
+   {
+    "label": "接收消息",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 395,
+    "watch": "req.message, req.session_id",
+    "value": "('你好！', 'intent_rule')",
+    "why": "FastAPI 已构造 UnifiedChatRequest，message 限 1–2000 个字符。此行返回 SSE 响应，服务器随后迭代 event_generator 才开始判断意图。",
+    "fn": "unified_chat_stream()",
+    "code": [
+     [
+      394,
+      ""
+     ],
+     [
+      395,
+      "return EventSourceResponse(event_generator())     # 用 SSE 响应包装生成器"
+     ],
+     [
+      396,
+      ""
+     ]
+    ]
+   },
+   {
+    "label": "进入规则",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 317,
+    "watch": "req.message",
+    "value": "你好！",
+    "why": "这里才开始识别用户意图。用 Step Into 进 _pre_filter，也可以在第 176 行打断点后按 Resume。",
+    "fn": "event_generator()",
+    "code": [
+     [
+      316,
+      "# ── Step 0：规则前置拦截（零 Token，五类模板回复）──────────"
+     ],
+     [
+      317,
+      "pre_reply = _pre_filter(req.message)          # 命中则返回模板字符串，否则 None"
+     ],
+     [
+      318,
+      "if pre_reply is not None:"
+     ]
+    ]
+   },
+   {
+    "label": "清洗文本",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 176,
+    "watch": "t, t_lower",
+    "value": "('你好！', '你好')",
+    "why": "去掉首尾空白、转小写并去掉尾部标点。问候、感谢、告别用整句匹配，身份与功能询问用正则检查原文 t。",
+    "fn": "_pre_filter()",
+    "code": [
+     [
+      175,
+      "# 类别一：问候（精确匹配整句）"
+     ],
+     [
+      176,
+      "if t_lower in _HELLO_KEYWORDS:"
+     ],
+     [
+      177,
+      "    return _REPLY_HELLO"
+     ]
+    ]
+   },
+   {
+    "label": "判断命中",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 318,
+    "watch": "pre_reply is None",
+    "value": "False · 命中问候模板",
+    "why": "此时 pre_reply 已经是完整回复。第 324 行不会运行，也不会创建路由卡片。",
+    "fn": "event_generator()",
+    "code": [
+     [
+      317,
+      "pre_reply = _pre_filter(req.message)          # 命中则返回模板字符串，否则 None"
+     ],
+     [
+      318,
+      "if pre_reply is not None:"
+     ],
+     [
+      319,
+      "    yield _sse({\"type\": \"token\", \"content\": pre_reply})  # 模板内容当作一个 token 事件推出"
+     ]
+    ]
+   },
+   {
+    "label": "发送模板",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 319,
+    "watch": "pre_reply[:18]",
+    "value": "您好！我是 EduAgent AI ",
+    "why": "一个 token 事件就能承载整段文本。这里发送预置回复，不会访问任何一个 Agent。",
+    "fn": "event_generator()",
+    "code": [
+     [
+      318,
+      "if pre_reply is not None:"
+     ],
+     [
+      319,
+      "    yield _sse({\"type\": \"token\", \"content\": pre_reply})  # 模板内容当作一个 token 事件推出"
+     ],
+     [
+      320,
+      "    yield _sse({\"type\": \"done\"})              # 直接结束"
+     ]
+    ]
+   },
+   {
+    "label": "提前结束",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 320,
+    "watch": "req.message",
+    "value": "你好！",
+    "why": "随即推送 done 并 return。可在 257 行设一个对照断点，验证问候根本不取路由模型。",
+    "fn": "event_generator()",
+    "code": [
+     [
+      319,
+      "yield _sse({\"type\": \"token\", \"content\": pre_reply})  # 模板内容当作一个 token 事件推出"
+     ],
+     [
+      320,
+      "yield _sse({\"type\": \"done\"})              # 直接结束"
+     ],
+     [
+      321,
+      "return                                    # 不再走路由（省 LLM）"
+     ]
+    ]
+   },
+   {
+    "label": "核对事件",
+    "path": "docs/learning/intent_lab.py",
+    "line": 72,
+    "watch": "route_model.call_count, roles, milvus.hybrid_search.call_count",
+    "value": "(0, [], 0)",
+    "why": "分别是外层取模型次数、QA 内部取模型顺序、混合检索次数。控制台合并连续同类事件后应看到 token → done。",
+    "fn": "run_intent()",
+    "code": [
+     [
+      71,
+      "roles = [call.args[0] for call in qa_model.call_args_list]"
+     ],
+     [
+      72,
+      "print(\"外层取模型次数\", route_model.call_count, \"QA 内层取模型顺序\", roles)"
+     ],
+     [
+      73,
+      "kinds = (event[\"type\"] for event in events)"
+     ]
+    ]
+   }
+  ],
+  "api": "POST /api/v1/chat/stream · backend/api/v1/unified_chat.py:295",
+  "intro": "用进程内的 FastAPI 运行真实统一路由与 SSE。身份和外部服务模拟，未启动前端。本次没有执行任何 Agent 图。",
+  "experiment": "换成 general，在问答专页入口中查看相同问候。那条路线绕过统一入口，仍会执行 QA 图。"
+ },
+ {
+  "id": "intent_resume",
+  "name": "简历",
+  "sub": "resume",
+  "goal": "“帮我看看简历” → 引导上传 PDF",
+  "msg": "帮我看看简历",
+  "mode": "single",
+  "why": "需要审查简历",
+  "out": "引导上传 PDF",
+  "end": "routing_decision → guidance → done",
+  "to": 1,
+  "groups": [
+   {
+    "name": "接收与预判",
+    "first": 0
+   },
+   {
+    "name": "识别意图",
+    "first": 6
+   },
+   {
+    "name": "分发处理",
+    "first": 12
+   }
+  ],
+  "steps": [
+   {
+    "label": "发送请求",
+    "path": "docs/learning/intent_lab.py",
+    "line": 63,
+    "watch": "payload",
+    "value": "message = “帮我看看简历” · session_id = intent_resume",
+    "why": "在第 63 行左侧打断点，右键 Debug 主脚本。练习向进程内的 FastAPI 发起 POST。真实统一聊天页由 UnifiedChatView.vue:241 发送同样的两个字段。",
+    "fn": "run_intent()",
+    "code": [
+     [
+      62,
+      "async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url=\"http://lab\") as client:"
+     ],
+     [
+      63,
+      "    response = await client.post(\"/api/v1/chat/stream\", json=payload)"
+     ],
+     [
+      64,
+      "    response.raise_for_status()"
+     ]
+    ]
+   },
+   {
+    "label": "接收消息",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 395,
+    "watch": "req.message, req.session_id",
+    "value": "('帮我看看简历', 'intent_resume')",
+    "why": "FastAPI 已构造 UnifiedChatRequest，message 限 1–2000 个字符。此行返回 SSE 响应，服务器随后迭代 event_generator 才开始判断意图。",
+    "fn": "unified_chat_stream()",
+    "code": [
+     [
+      394,
+      ""
+     ],
+     [
+      395,
+      "return EventSourceResponse(event_generator())     # 用 SSE 响应包装生成器"
+     ],
+     [
+      396,
+      ""
+     ]
+    ]
+   },
+   {
+    "label": "进入规则",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 317,
+    "watch": "req.message",
+    "value": "帮我看看简历",
+    "why": "这里才开始识别用户意图。用 Step Into 进 _pre_filter，也可以在第 176 行打断点后按 Resume。",
+    "fn": "event_generator()",
+    "code": [
+     [
+      316,
+      "# ── Step 0：规则前置拦截（零 Token，五类模板回复）──────────"
+     ],
+     [
+      317,
+      "pre_reply = _pre_filter(req.message)          # 命中则返回模板字符串，否则 None"
+     ],
+     [
+      318,
+      "if pre_reply is not None:"
+     ]
+    ]
+   },
+   {
+    "label": "清洗文本",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 176,
+    "watch": "t, t_lower",
+    "value": "('帮我看看简历', '帮我看看简历')",
+    "why": "去掉首尾空白、转小写并去掉尾部标点。问候、感谢、告别用整句匹配，身份与功能询问用正则检查原文 t。",
+    "fn": "_pre_filter()",
+    "code": [
+     [
+      175,
+      "# 类别一：问候（精确匹配整句）"
+     ],
+     [
+      176,
+      "if t_lower in _HELLO_KEYWORDS:"
+     ],
+     [
+      177,
+      "    return _REPLY_HELLO"
+     ]
+    ]
+   },
+   {
+    "label": "判断命中",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 318,
+    "watch": "pre_reply is None",
+    "value": "True · 没有命中模板",
+    "why": "pre_reply 没有可直接返回的文本。接下来第 324 行将原始请求交给 _llm_route，和第 176 行的清洗值区分开。",
+    "fn": "event_generator()",
+    "code": [
+     [
+      317,
+      "pre_reply = _pre_filter(req.message)          # 命中则返回模板字符串，否则 None"
+     ],
+     [
+      318,
+      "if pre_reply is not None:"
+     ],
+     [
+      319,
+      "    yield _sse({\"type\": \"token\", \"content\": pre_reply})  # 模板内容当作一个 token 事件推出"
+     ]
+    ]
+   },
+   {
+    "label": "调用路由",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 324,
+    "watch": "req.message, pre_reply",
+    "value": "('帮我看看简历', None)",
+    "why": "执行到这里说明规则没命中。Step Into 进入 _llm_route，或在 257 行下断点后按 Resume。此时 decision 还没赋值，要等异步调用返回后再看。",
+    "fn": "event_generator()",
+    "code": [
+     [
+      323,
+      "# ── Step 1：LLM 路由判断 ────────────────────────────"
+     ],
+     [
+      324,
+      "decision = await _llm_route(req.message)      # 得到 _RouteResult（label/agent_type/mode/...）"
+     ],
+     [
+      325,
+      ""
+     ]
+    ]
+   },
+   {
+    "label": "选择模型",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 257,
+    "watch": "message",
+    "value": "帮我看看简历",
+    "why": "第 324 行调用 _llm_route。此处获取 intent 模型，temperature=0。练习只固定模型输出，提示词拼接、解析、分支判断都由项目执行。",
+    "fn": "_llm_route()",
+    "code": [
+     [
+      256,
+      "try:"
+     ],
+     [
+      257,
+      "    llm = get_llm(\"intent\", temperature=0)       # 取\"intent\"专用模型（3.4 配置），温度0求稳定"
+     ],
+     [
+      258,
+      "    resp = await llm.ainvoke([                    # 调 LLM"
+     ]
+    ]
+   },
+   {
+    "label": "路由提示词",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 258,
+    "watch": "_ROUTE_PROMPT.format(message=message).splitlines()[-1]",
+    "value": "用户输入：帮我看看简历",
+    "why": "看第 198–211 行的六种标签。把完整表达式 _ROUTE_PROMPT.format(message=message) 放入 Watches，就能看见拼好的提示词和 JSON 格式要求。",
+    "fn": "_llm_route()",
+    "code": [
+     [
+      257,
+      "llm = get_llm(\"intent\", temperature=0)       # 取\"intent\"专用模型（3.4 配置），温度0求稳定"
+     ],
+     [
+      258,
+      "resp = await llm.ainvoke([                    # 调 LLM"
+     ],
+     [
+      259,
+      "    HumanMessage(content=_ROUTE_PROMPT.format(message=message))"
+     ]
+    ]
+   },
+   {
+    "label": "读取 JSON",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 262,
+    "watch": "raw",
+    "value": "{\"label\":\"resume\",\"reason\":\"需要审查简历\"}",
+    "why": "在执行这行之前只有 raw 字符串。Step Over 后再看 parsed 字典。固定返回让每次调试的结果可复现。",
+    "fn": "_llm_route()",
+    "code": [
+     [
+      261,
+      "raw = resp.text.strip()"
+     ],
+     [
+      262,
+      "parsed = json.loads(raw)                      # 解析 LLM 返回的 JSON"
+     ],
+     [
+      263,
+      "label = parsed.get(\"label\", \"qa\").strip().lower()    # 取 label（缺省 qa）"
+     ]
+    ]
+   },
+   {
+    "label": "检查标签",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 266,
+    "watch": "label, reason",
+    "value": "resume · 需要审查简历",
+    "why": "标签已去掉空白并转成小写。合法标签集合是 _VALID_LABELS。缺少 label 默认 qa，未知字符串会在第 268 行被改成 qa。",
+    "fn": "_llm_route()",
+    "code": [
+     [
+      265,
+      ""
+     ],
+     [
+      266,
+      "if label not in _VALID_LABELS:               # LLM 返回了非法 label → 降级 qa"
+     ],
+     [
+      267,
+      "    logger.warning(\"unified_chat.llm_route_unknown_label\", label=label, fallback=\"qa\")"
+     ]
+    ]
+   },
+   {
+    "label": "映射模式",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 277,
+    "watch": "label, _LABEL_TO_AGENT[label].value, _LABEL_TO_MODE[label].value",
+    "value": "('resume', 'resume', 'single')",
+    "why": "label 决定真实分支。single 说明请求只针对一个功能，是否进入业务图还要看后面的代码。",
+    "fn": "_llm_route()",
+    "code": [
+     [
+      276,
+      ""
+     ],
+     [
+      277,
+      "return _RouteResult(                              # 组装路由结果"
+     ],
+     [
+      278,
+      "    label=label,"
+     ]
+    ]
+   },
+   {
+    "label": "发送决策",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 327,
+    "watch": "decision.label, decision.confidence, decision.execution_mode.value",
+    "value": "('resume', 0.85, 'single')",
+    "why": "routing_decision 事件供页面展示，0.85 是第 281 行写死的值。它既不会决定是否检索，也不会与检索阈值 0.75 比较。",
+    "fn": "event_generator()",
+    "code": [
+     [
+      326,
+      "# ── Step 2：推送路由决策卡片（前端显示\"已转接到 XX\"）──────"
+     ],
+     [
+      327,
+      "yield _sse({"
+     ],
+     [
+      328,
+      "    \"type\":           \"routing_decision\","
+     ]
+    ]
+   },
+   {
+    "label": "选择分支",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 340,
+    "watch": "label",
+    "value": "resume → 引导上传 PDF",
+    "why": "统一聊天缺少文件或岗位信息。这里发 guidance 提供入口，用户在专页实际提交后才运行对应的图。",
+    "fn": "event_generator()",
+    "code": [
+     [
+      339,
+      "# ── 3a：qa → 流式执行 QA Agent ──────────────────────"
+     ],
+     [
+      340,
+      "if label == \"qa\":"
+     ],
+     [
+      341,
+      "    async for event in _stream_qa_agent(req, current_user):  # 把 QA 的流式事件透传出去"
+     ]
+    ]
+   },
+   {
+    "label": "读取引导",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 347,
+    "watch": "guidance['action_label'], guidance['action_url']",
+    "value": "前往简历审查 · /resume",
+    "why": "第 43 行的 _GUIDANCE 定义引导卡。UnifiedChatView.vue:47–55 的按钮会跳转到 /resume。",
+    "fn": "event_generator()",
+    "code": [
+     [
+      346,
+      "guidance = _GUIDANCE.get(decision.agent_type, {})    # 取对应引导文案"
+     ],
+     [
+      347,
+      "yield _sse({"
+     ],
+     [
+      348,
+      "    \"type\":         \"guidance\","
+     ]
+    ]
+   },
+   {
+    "label": "结束请求",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 393,
+    "watch": "decision.label, decision.execution_mode.value",
+    "value": "('resume', 'single')",
+    "why": "专页上传 PDF 才请求 /api/v1/resume/upload，进入 resume.py:120。练习可继续用 resume_full。",
+    "fn": "event_generator()",
+    "code": [
+     [
+      392,
+      ""
+     ],
+     [
+      393,
+      "yield _sse({\"type\": \"done\"})                  # 所有分支最终都推一个 done 收尾"
+     ],
+     [
+      394,
+      ""
+     ]
+    ]
+   },
+   {
+    "label": "核对事件",
+    "path": "docs/learning/intent_lab.py",
+    "line": 72,
+    "watch": "route_model.call_count, roles, milvus.hybrid_search.call_count",
+    "value": "(1, [], 0)",
+    "why": "分别是外层取模型次数、QA 内部取模型顺序、混合检索次数。控制台合并连续同类事件后应看到 routing_decision → guidance → done。",
+    "fn": "run_intent()",
+    "code": [
+     [
+      71,
+      "roles = [call.args[0] for call in qa_model.call_args_list]"
+     ],
+     [
+      72,
+      "print(\"外层取模型次数\", route_model.call_count, \"QA 内层取模型顺序\", roles)"
+     ],
+     [
+      73,
+      "kinds = (event[\"type\"] for event in events)"
+     ]
+    ]
+   }
+  ],
+  "api": "POST /api/v1/chat/stream · backend/api/v1/unified_chat.py:295",
+  "intro": "用进程内的 FastAPI 运行真实统一路由与 SSE。身份和外部服务模拟，未启动前端。本次没有执行任何 Agent 图。",
+  "experiment": "观察第 347 行后点 Resume，确认不会命中业务图。再切换到四个 Agent 的对应路线，使用专用参数模拟表单提交。"
+ },
+ {
+  "id": "intent_exam",
+  "name": "批改",
+  "sub": "exam",
+  "goal": "“帮我批改试卷” → 引导上传答卷",
+  "msg": "帮我批改试卷",
+  "mode": "single",
+  "why": "需要批改试卷",
+  "out": "引导上传答卷",
+  "end": "routing_decision → guidance → done",
+  "to": 2,
+  "groups": [
+   {
+    "name": "接收与预判",
+    "first": 0
+   },
+   {
+    "name": "识别意图",
+    "first": 6
+   },
+   {
+    "name": "分发处理",
+    "first": 12
+   }
+  ],
+  "steps": [
+   {
+    "label": "发送请求",
+    "path": "docs/learning/intent_lab.py",
+    "line": 63,
+    "watch": "payload",
+    "value": "message = “帮我批改试卷” · session_id = intent_exam",
+    "why": "在第 63 行左侧打断点，右键 Debug 主脚本。练习向进程内的 FastAPI 发起 POST。真实统一聊天页由 UnifiedChatView.vue:241 发送同样的两个字段。",
+    "fn": "run_intent()",
+    "code": [
+     [
+      62,
+      "async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url=\"http://lab\") as client:"
+     ],
+     [
+      63,
+      "    response = await client.post(\"/api/v1/chat/stream\", json=payload)"
+     ],
+     [
+      64,
+      "    response.raise_for_status()"
+     ]
+    ]
+   },
+   {
+    "label": "接收消息",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 395,
+    "watch": "req.message, req.session_id",
+    "value": "('帮我批改试卷', 'intent_exam')",
+    "why": "FastAPI 已构造 UnifiedChatRequest，message 限 1–2000 个字符。此行返回 SSE 响应，服务器随后迭代 event_generator 才开始判断意图。",
+    "fn": "unified_chat_stream()",
+    "code": [
+     [
+      394,
+      ""
+     ],
+     [
+      395,
+      "return EventSourceResponse(event_generator())     # 用 SSE 响应包装生成器"
+     ],
+     [
+      396,
+      ""
+     ]
+    ]
+   },
+   {
+    "label": "进入规则",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 317,
+    "watch": "req.message",
+    "value": "帮我批改试卷",
+    "why": "这里才开始识别用户意图。用 Step Into 进 _pre_filter，也可以在第 176 行打断点后按 Resume。",
+    "fn": "event_generator()",
+    "code": [
+     [
+      316,
+      "# ── Step 0：规则前置拦截（零 Token，五类模板回复）──────────"
+     ],
+     [
+      317,
+      "pre_reply = _pre_filter(req.message)          # 命中则返回模板字符串，否则 None"
+     ],
+     [
+      318,
+      "if pre_reply is not None:"
+     ]
+    ]
+   },
+   {
+    "label": "清洗文本",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 176,
+    "watch": "t, t_lower",
+    "value": "('帮我批改试卷', '帮我批改试卷')",
+    "why": "去掉首尾空白、转小写并去掉尾部标点。问候、感谢、告别用整句匹配，身份与功能询问用正则检查原文 t。",
+    "fn": "_pre_filter()",
+    "code": [
+     [
+      175,
+      "# 类别一：问候（精确匹配整句）"
+     ],
+     [
+      176,
+      "if t_lower in _HELLO_KEYWORDS:"
+     ],
+     [
+      177,
+      "    return _REPLY_HELLO"
+     ]
+    ]
+   },
+   {
+    "label": "判断命中",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 318,
+    "watch": "pre_reply is None",
+    "value": "True · 没有命中模板",
+    "why": "pre_reply 没有可直接返回的文本。接下来第 324 行将原始请求交给 _llm_route，和第 176 行的清洗值区分开。",
+    "fn": "event_generator()",
+    "code": [
+     [
+      317,
+      "pre_reply = _pre_filter(req.message)          # 命中则返回模板字符串，否则 None"
+     ],
+     [
+      318,
+      "if pre_reply is not None:"
+     ],
+     [
+      319,
+      "    yield _sse({\"type\": \"token\", \"content\": pre_reply})  # 模板内容当作一个 token 事件推出"
+     ]
+    ]
+   },
+   {
+    "label": "调用路由",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 324,
+    "watch": "req.message, pre_reply",
+    "value": "('帮我批改试卷', None)",
+    "why": "执行到这里说明规则没命中。Step Into 进入 _llm_route，或在 257 行下断点后按 Resume。此时 decision 还没赋值，要等异步调用返回后再看。",
+    "fn": "event_generator()",
+    "code": [
+     [
+      323,
+      "# ── Step 1：LLM 路由判断 ────────────────────────────"
+     ],
+     [
+      324,
+      "decision = await _llm_route(req.message)      # 得到 _RouteResult（label/agent_type/mode/...）"
+     ],
+     [
+      325,
+      ""
+     ]
+    ]
+   },
+   {
+    "label": "选择模型",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 257,
+    "watch": "message",
+    "value": "帮我批改试卷",
+    "why": "第 324 行调用 _llm_route。此处获取 intent 模型，temperature=0。练习只固定模型输出，提示词拼接、解析、分支判断都由项目执行。",
+    "fn": "_llm_route()",
+    "code": [
+     [
+      256,
+      "try:"
+     ],
+     [
+      257,
+      "    llm = get_llm(\"intent\", temperature=0)       # 取\"intent\"专用模型（3.4 配置），温度0求稳定"
+     ],
+     [
+      258,
+      "    resp = await llm.ainvoke([                    # 调 LLM"
+     ]
+    ]
+   },
+   {
+    "label": "路由提示词",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 258,
+    "watch": "_ROUTE_PROMPT.format(message=message).splitlines()[-1]",
+    "value": "用户输入：帮我批改试卷",
+    "why": "看第 198–211 行的六种标签。把完整表达式 _ROUTE_PROMPT.format(message=message) 放入 Watches，就能看见拼好的提示词和 JSON 格式要求。",
+    "fn": "_llm_route()",
+    "code": [
+     [
+      257,
+      "llm = get_llm(\"intent\", temperature=0)       # 取\"intent\"专用模型（3.4 配置），温度0求稳定"
+     ],
+     [
+      258,
+      "resp = await llm.ainvoke([                    # 调 LLM"
+     ],
+     [
+      259,
+      "    HumanMessage(content=_ROUTE_PROMPT.format(message=message))"
+     ]
+    ]
+   },
+   {
+    "label": "读取 JSON",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 262,
+    "watch": "raw",
+    "value": "{\"label\":\"exam\",\"reason\":\"需要批改试卷\"}",
+    "why": "在执行这行之前只有 raw 字符串。Step Over 后再看 parsed 字典。固定返回让每次调试的结果可复现。",
+    "fn": "_llm_route()",
+    "code": [
+     [
+      261,
+      "raw = resp.text.strip()"
+     ],
+     [
+      262,
+      "parsed = json.loads(raw)                      # 解析 LLM 返回的 JSON"
+     ],
+     [
+      263,
+      "label = parsed.get(\"label\", \"qa\").strip().lower()    # 取 label（缺省 qa）"
+     ]
+    ]
+   },
+   {
+    "label": "检查标签",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 266,
+    "watch": "label, reason",
+    "value": "exam · 需要批改试卷",
+    "why": "标签已去掉空白并转成小写。合法标签集合是 _VALID_LABELS。缺少 label 默认 qa，未知字符串会在第 268 行被改成 qa。",
+    "fn": "_llm_route()",
+    "code": [
+     [
+      265,
+      ""
+     ],
+     [
+      266,
+      "if label not in _VALID_LABELS:               # LLM 返回了非法 label → 降级 qa"
+     ],
+     [
+      267,
+      "    logger.warning(\"unified_chat.llm_route_unknown_label\", label=label, fallback=\"qa\")"
+     ]
+    ]
+   },
+   {
+    "label": "映射模式",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 277,
+    "watch": "label, _LABEL_TO_AGENT[label].value, _LABEL_TO_MODE[label].value",
+    "value": "('exam', 'exam', 'single')",
+    "why": "label 决定真实分支。single 说明请求只针对一个功能，是否进入业务图还要看后面的代码。",
+    "fn": "_llm_route()",
+    "code": [
+     [
+      276,
+      ""
+     ],
+     [
+      277,
+      "return _RouteResult(                              # 组装路由结果"
+     ],
+     [
+      278,
+      "    label=label,"
+     ]
+    ]
+   },
+   {
+    "label": "发送决策",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 327,
+    "watch": "decision.label, decision.confidence, decision.execution_mode.value",
+    "value": "('exam', 0.85, 'single')",
+    "why": "routing_decision 事件供页面展示，0.85 是第 281 行写死的值。它既不会决定是否检索，也不会与检索阈值 0.75 比较。",
+    "fn": "event_generator()",
+    "code": [
+     [
+      326,
+      "# ── Step 2：推送路由决策卡片（前端显示\"已转接到 XX\"）──────"
+     ],
+     [
+      327,
+      "yield _sse({"
+     ],
+     [
+      328,
+      "    \"type\":           \"routing_decision\","
+     ]
+    ]
+   },
+   {
+    "label": "选择分支",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 340,
+    "watch": "label",
+    "value": "exam → 引导上传答卷",
+    "why": "统一聊天缺少文件或岗位信息。这里发 guidance 提供入口，用户在专页实际提交后才运行对应的图。",
+    "fn": "event_generator()",
+    "code": [
+     [
+      339,
+      "# ── 3a：qa → 流式执行 QA Agent ──────────────────────"
+     ],
+     [
+      340,
+      "if label == \"qa\":"
+     ],
+     [
+      341,
+      "    async for event in _stream_qa_agent(req, current_user):  # 把 QA 的流式事件透传出去"
+     ]
+    ]
+   },
+   {
+    "label": "读取引导",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 347,
+    "watch": "guidance['action_label'], guidance['action_url']",
+    "value": "前往试卷批改 · /exam",
+    "why": "第 43 行的 _GUIDANCE 定义引导卡。UnifiedChatView.vue:47–55 的按钮会跳转到 /exam。",
+    "fn": "event_generator()",
+    "code": [
+     [
+      346,
+      "guidance = _GUIDANCE.get(decision.agent_type, {})    # 取对应引导文案"
+     ],
+     [
+      347,
+      "yield _sse({"
+     ],
+     [
+      348,
+      "    \"type\":         \"guidance\","
+     ]
+    ]
+   },
+   {
+    "label": "结束请求",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 393,
+    "watch": "decision.label, decision.execution_mode.value",
+    "value": "('exam', 'single')",
+    "why": "专页提交 Word 才请求 /api/v1/exam/submit，进入 exam.py:191。练习可继续用 exam_full。",
+    "fn": "event_generator()",
+    "code": [
+     [
+      392,
+      ""
+     ],
+     [
+      393,
+      "yield _sse({\"type\": \"done\"})                  # 所有分支最终都推一个 done 收尾"
+     ],
+     [
+      394,
+      ""
+     ]
+    ]
+   },
+   {
+    "label": "核对事件",
+    "path": "docs/learning/intent_lab.py",
+    "line": 72,
+    "watch": "route_model.call_count, roles, milvus.hybrid_search.call_count",
+    "value": "(1, [], 0)",
+    "why": "分别是外层取模型次数、QA 内部取模型顺序、混合检索次数。控制台合并连续同类事件后应看到 routing_decision → guidance → done。",
+    "fn": "run_intent()",
+    "code": [
+     [
+      71,
+      "roles = [call.args[0] for call in qa_model.call_args_list]"
+     ],
+     [
+      72,
+      "print(\"外层取模型次数\", route_model.call_count, \"QA 内层取模型顺序\", roles)"
+     ],
+     [
+      73,
+      "kinds = (event[\"type\"] for event in events)"
+     ]
+    ]
+   }
+  ],
+  "api": "POST /api/v1/chat/stream · backend/api/v1/unified_chat.py:295",
+  "intro": "用进程内的 FastAPI 运行真实统一路由与 SSE。身份和外部服务模拟，未启动前端。本次没有执行任何 Agent 图。",
+  "experiment": "观察第 347 行后点 Resume，确认不会命中业务图。再切换到四个 Agent 的对应路线，使用专用参数模拟表单提交。"
+ },
+ {
+  "id": "intent_interview",
+  "name": "面试",
+  "sub": "interview",
+  "goal": "“我要模拟面试” → 引导选择岗位",
+  "msg": "我要模拟面试",
+  "mode": "single",
+  "why": "需要模拟面试",
+  "out": "引导选择岗位",
+  "end": "routing_decision → guidance → done",
+  "to": 3,
+  "groups": [
+   {
+    "name": "接收与预判",
+    "first": 0
+   },
+   {
+    "name": "识别意图",
+    "first": 6
+   },
+   {
+    "name": "分发处理",
+    "first": 12
+   }
+  ],
+  "steps": [
+   {
+    "label": "发送请求",
+    "path": "docs/learning/intent_lab.py",
+    "line": 63,
+    "watch": "payload",
+    "value": "message = “我要模拟面试” · session_id = intent_interview",
+    "why": "在第 63 行左侧打断点，右键 Debug 主脚本。练习向进程内的 FastAPI 发起 POST。真实统一聊天页由 UnifiedChatView.vue:241 发送同样的两个字段。",
+    "fn": "run_intent()",
+    "code": [
+     [
+      62,
+      "async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url=\"http://lab\") as client:"
+     ],
+     [
+      63,
+      "    response = await client.post(\"/api/v1/chat/stream\", json=payload)"
+     ],
+     [
+      64,
+      "    response.raise_for_status()"
+     ]
+    ]
+   },
+   {
+    "label": "接收消息",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 395,
+    "watch": "req.message, req.session_id",
+    "value": "('我要模拟面试', 'intent_interview')",
+    "why": "FastAPI 已构造 UnifiedChatRequest，message 限 1–2000 个字符。此行返回 SSE 响应，服务器随后迭代 event_generator 才开始判断意图。",
+    "fn": "unified_chat_stream()",
+    "code": [
+     [
+      394,
+      ""
+     ],
+     [
+      395,
+      "return EventSourceResponse(event_generator())     # 用 SSE 响应包装生成器"
+     ],
+     [
+      396,
+      ""
+     ]
+    ]
+   },
+   {
+    "label": "进入规则",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 317,
+    "watch": "req.message",
+    "value": "我要模拟面试",
+    "why": "这里才开始识别用户意图。用 Step Into 进 _pre_filter，也可以在第 176 行打断点后按 Resume。",
+    "fn": "event_generator()",
+    "code": [
+     [
+      316,
+      "# ── Step 0：规则前置拦截（零 Token，五类模板回复）──────────"
+     ],
+     [
+      317,
+      "pre_reply = _pre_filter(req.message)          # 命中则返回模板字符串，否则 None"
+     ],
+     [
+      318,
+      "if pre_reply is not None:"
+     ]
+    ]
+   },
+   {
+    "label": "清洗文本",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 176,
+    "watch": "t, t_lower",
+    "value": "('我要模拟面试', '我要模拟面试')",
+    "why": "去掉首尾空白、转小写并去掉尾部标点。问候、感谢、告别用整句匹配，身份与功能询问用正则检查原文 t。",
+    "fn": "_pre_filter()",
+    "code": [
+     [
+      175,
+      "# 类别一：问候（精确匹配整句）"
+     ],
+     [
+      176,
+      "if t_lower in _HELLO_KEYWORDS:"
+     ],
+     [
+      177,
+      "    return _REPLY_HELLO"
+     ]
+    ]
+   },
+   {
+    "label": "判断命中",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 318,
+    "watch": "pre_reply is None",
+    "value": "True · 没有命中模板",
+    "why": "pre_reply 没有可直接返回的文本。接下来第 324 行将原始请求交给 _llm_route，和第 176 行的清洗值区分开。",
+    "fn": "event_generator()",
+    "code": [
+     [
+      317,
+      "pre_reply = _pre_filter(req.message)          # 命中则返回模板字符串，否则 None"
+     ],
+     [
+      318,
+      "if pre_reply is not None:"
+     ],
+     [
+      319,
+      "    yield _sse({\"type\": \"token\", \"content\": pre_reply})  # 模板内容当作一个 token 事件推出"
+     ]
+    ]
+   },
+   {
+    "label": "调用路由",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 324,
+    "watch": "req.message, pre_reply",
+    "value": "('我要模拟面试', None)",
+    "why": "执行到这里说明规则没命中。Step Into 进入 _llm_route，或在 257 行下断点后按 Resume。此时 decision 还没赋值，要等异步调用返回后再看。",
+    "fn": "event_generator()",
+    "code": [
+     [
+      323,
+      "# ── Step 1：LLM 路由判断 ────────────────────────────"
+     ],
+     [
+      324,
+      "decision = await _llm_route(req.message)      # 得到 _RouteResult（label/agent_type/mode/...）"
+     ],
+     [
+      325,
+      ""
+     ]
+    ]
+   },
+   {
+    "label": "选择模型",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 257,
+    "watch": "message",
+    "value": "我要模拟面试",
+    "why": "第 324 行调用 _llm_route。此处获取 intent 模型，temperature=0。练习只固定模型输出，提示词拼接、解析、分支判断都由项目执行。",
+    "fn": "_llm_route()",
+    "code": [
+     [
+      256,
+      "try:"
+     ],
+     [
+      257,
+      "    llm = get_llm(\"intent\", temperature=0)       # 取\"intent\"专用模型（3.4 配置），温度0求稳定"
+     ],
+     [
+      258,
+      "    resp = await llm.ainvoke([                    # 调 LLM"
+     ]
+    ]
+   },
+   {
+    "label": "路由提示词",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 258,
+    "watch": "_ROUTE_PROMPT.format(message=message).splitlines()[-1]",
+    "value": "用户输入：我要模拟面试",
+    "why": "看第 198–211 行的六种标签。把完整表达式 _ROUTE_PROMPT.format(message=message) 放入 Watches，就能看见拼好的提示词和 JSON 格式要求。",
+    "fn": "_llm_route()",
+    "code": [
+     [
+      257,
+      "llm = get_llm(\"intent\", temperature=0)       # 取\"intent\"专用模型（3.4 配置），温度0求稳定"
+     ],
+     [
+      258,
+      "resp = await llm.ainvoke([                    # 调 LLM"
+     ],
+     [
+      259,
+      "    HumanMessage(content=_ROUTE_PROMPT.format(message=message))"
+     ]
+    ]
+   },
+   {
+    "label": "读取 JSON",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 262,
+    "watch": "raw",
+    "value": "{\"label\":\"interview\",\"reason\":\"需要模拟面试\"}",
+    "why": "在执行这行之前只有 raw 字符串。Step Over 后再看 parsed 字典。固定返回让每次调试的结果可复现。",
+    "fn": "_llm_route()",
+    "code": [
+     [
+      261,
+      "raw = resp.text.strip()"
+     ],
+     [
+      262,
+      "parsed = json.loads(raw)                      # 解析 LLM 返回的 JSON"
+     ],
+     [
+      263,
+      "label = parsed.get(\"label\", \"qa\").strip().lower()    # 取 label（缺省 qa）"
+     ]
+    ]
+   },
+   {
+    "label": "检查标签",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 266,
+    "watch": "label, reason",
+    "value": "interview · 需要模拟面试",
+    "why": "标签已去掉空白并转成小写。合法标签集合是 _VALID_LABELS。缺少 label 默认 qa，未知字符串会在第 268 行被改成 qa。",
+    "fn": "_llm_route()",
+    "code": [
+     [
+      265,
+      ""
+     ],
+     [
+      266,
+      "if label not in _VALID_LABELS:               # LLM 返回了非法 label → 降级 qa"
+     ],
+     [
+      267,
+      "    logger.warning(\"unified_chat.llm_route_unknown_label\", label=label, fallback=\"qa\")"
+     ]
+    ]
+   },
+   {
+    "label": "映射模式",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 277,
+    "watch": "label, _LABEL_TO_AGENT[label].value, _LABEL_TO_MODE[label].value",
+    "value": "('interview', 'interview', 'single')",
+    "why": "label 决定真实分支。single 说明请求只针对一个功能，是否进入业务图还要看后面的代码。",
+    "fn": "_llm_route()",
+    "code": [
+     [
+      276,
+      ""
+     ],
+     [
+      277,
+      "return _RouteResult(                              # 组装路由结果"
+     ],
+     [
+      278,
+      "    label=label,"
+     ]
+    ]
+   },
+   {
+    "label": "发送决策",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 327,
+    "watch": "decision.label, decision.confidence, decision.execution_mode.value",
+    "value": "('interview', 0.85, 'single')",
+    "why": "routing_decision 事件供页面展示，0.85 是第 281 行写死的值。它既不会决定是否检索，也不会与检索阈值 0.75 比较。",
+    "fn": "event_generator()",
+    "code": [
+     [
+      326,
+      "# ── Step 2：推送路由决策卡片（前端显示\"已转接到 XX\"）──────"
+     ],
+     [
+      327,
+      "yield _sse({"
+     ],
+     [
+      328,
+      "    \"type\":           \"routing_decision\","
+     ]
+    ]
+   },
+   {
+    "label": "选择分支",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 340,
+    "watch": "label",
+    "value": "interview → 引导选择岗位",
+    "why": "统一聊天缺少文件或岗位信息。这里发 guidance 提供入口，用户在专页实际提交后才运行对应的图。",
+    "fn": "event_generator()",
+    "code": [
+     [
+      339,
+      "# ── 3a：qa → 流式执行 QA Agent ──────────────────────"
+     ],
+     [
+      340,
+      "if label == \"qa\":"
+     ],
+     [
+      341,
+      "    async for event in _stream_qa_agent(req, current_user):  # 把 QA 的流式事件透传出去"
+     ]
+    ]
+   },
+   {
+    "label": "读取引导",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 347,
+    "watch": "guidance['action_label'], guidance['action_url']",
+    "value": "前往模拟面试 · /interview",
+    "why": "第 43 行的 _GUIDANCE 定义引导卡。UnifiedChatView.vue:47–55 的按钮会跳转到 /interview。",
+    "fn": "event_generator()",
+    "code": [
+     [
+      346,
+      "guidance = _GUIDANCE.get(decision.agent_type, {})    # 取对应引导文案"
+     ],
+     [
+      347,
+      "yield _sse({"
+     ],
+     [
+      348,
+      "    \"type\":         \"guidance\","
+     ]
+    ]
+   },
+   {
+    "label": "结束请求",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 393,
+    "watch": "decision.label, decision.execution_mode.value",
+    "value": "('interview', 'single')",
+    "why": "选好岗位后请求 /api/v1/interview/sessions，进入 interview.py:98。练习可继续用 interview_full。",
+    "fn": "event_generator()",
+    "code": [
+     [
+      392,
+      ""
+     ],
+     [
+      393,
+      "yield _sse({\"type\": \"done\"})                  # 所有分支最终都推一个 done 收尾"
+     ],
+     [
+      394,
+      ""
+     ]
+    ]
+   },
+   {
+    "label": "核对事件",
+    "path": "docs/learning/intent_lab.py",
+    "line": 72,
+    "watch": "route_model.call_count, roles, milvus.hybrid_search.call_count",
+    "value": "(1, [], 0)",
+    "why": "分别是外层取模型次数、QA 内部取模型顺序、混合检索次数。控制台合并连续同类事件后应看到 routing_decision → guidance → done。",
+    "fn": "run_intent()",
+    "code": [
+     [
+      71,
+      "roles = [call.args[0] for call in qa_model.call_args_list]"
+     ],
+     [
+      72,
+      "print(\"外层取模型次数\", route_model.call_count, \"QA 内层取模型顺序\", roles)"
+     ],
+     [
+      73,
+      "kinds = (event[\"type\"] for event in events)"
+     ]
+    ]
+   }
+  ],
+  "api": "POST /api/v1/chat/stream · backend/api/v1/unified_chat.py:295",
+  "intro": "用进程内的 FastAPI 运行真实统一路由与 SSE。身份和外部服务模拟，未启动前端。本次没有执行任何 Agent 图。",
+  "experiment": "观察第 347 行后点 Resume，确认不会命中业务图。再切换到四个 Agent 的对应路线，使用专用参数模拟表单提交。"
+ },
+ {
+  "id": "intent_plan",
+  "name": "求职计划",
+  "sub": "multi_agent",
+  "goal": "“先改简历，再练面试” → 展示两步计划",
+  "msg": "先改简历，再练面试",
+  "mode": "pipeline",
+  "why": "同时需要简历审查和模拟面试",
+  "out": "展示两步计划",
+  "end": "routing_decision → pipeline_plan → done",
+  "to": 9,
+  "groups": [
+   {
+    "name": "接收与预判",
+    "first": 0
+   },
+   {
+    "name": "识别意图",
+    "first": 6
+   },
+   {
+    "name": "分发处理",
+    "first": 12
+   }
+  ],
+  "steps": [
+   {
+    "label": "发送请求",
+    "path": "docs/learning/intent_lab.py",
+    "line": 63,
+    "watch": "payload",
+    "value": "message = “先改简历，再练面试” · session_id = intent_plan",
+    "why": "在第 63 行左侧打断点，右键 Debug 主脚本。练习向进程内的 FastAPI 发起 POST。真实统一聊天页由 UnifiedChatView.vue:241 发送同样的两个字段。",
+    "fn": "run_intent()",
+    "code": [
+     [
+      62,
+      "async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url=\"http://lab\") as client:"
+     ],
+     [
+      63,
+      "    response = await client.post(\"/api/v1/chat/stream\", json=payload)"
+     ],
+     [
+      64,
+      "    response.raise_for_status()"
+     ]
+    ]
+   },
+   {
+    "label": "接收消息",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 395,
+    "watch": "req.message, req.session_id",
+    "value": "('先改简历，再练面试', 'intent_plan')",
+    "why": "FastAPI 已构造 UnifiedChatRequest，message 限 1–2000 个字符。此行返回 SSE 响应，服务器随后迭代 event_generator 才开始判断意图。",
+    "fn": "unified_chat_stream()",
+    "code": [
+     [
+      394,
+      ""
+     ],
+     [
+      395,
+      "return EventSourceResponse(event_generator())     # 用 SSE 响应包装生成器"
+     ],
+     [
+      396,
+      ""
+     ]
+    ]
+   },
+   {
+    "label": "进入规则",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 317,
+    "watch": "req.message",
+    "value": "先改简历，再练面试",
+    "why": "这里才开始识别用户意图。用 Step Into 进 _pre_filter，也可以在第 176 行打断点后按 Resume。",
+    "fn": "event_generator()",
+    "code": [
+     [
+      316,
+      "# ── Step 0：规则前置拦截（零 Token，五类模板回复）──────────"
+     ],
+     [
+      317,
+      "pre_reply = _pre_filter(req.message)          # 命中则返回模板字符串，否则 None"
+     ],
+     [
+      318,
+      "if pre_reply is not None:"
+     ]
+    ]
+   },
+   {
+    "label": "清洗文本",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 176,
+    "watch": "t, t_lower",
+    "value": "('先改简历，再练面试', '先改简历，再练面试')",
+    "why": "去掉首尾空白、转小写并去掉尾部标点。问候、感谢、告别用整句匹配，身份与功能询问用正则检查原文 t。",
+    "fn": "_pre_filter()",
+    "code": [
+     [
+      175,
+      "# 类别一：问候（精确匹配整句）"
+     ],
+     [
+      176,
+      "if t_lower in _HELLO_KEYWORDS:"
+     ],
+     [
+      177,
+      "    return _REPLY_HELLO"
+     ]
+    ]
+   },
+   {
+    "label": "判断命中",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 318,
+    "watch": "pre_reply is None",
+    "value": "True · 没有命中模板",
+    "why": "pre_reply 没有可直接返回的文本。接下来第 324 行将原始请求交给 _llm_route，和第 176 行的清洗值区分开。",
+    "fn": "event_generator()",
+    "code": [
+     [
+      317,
+      "pre_reply = _pre_filter(req.message)          # 命中则返回模板字符串，否则 None"
+     ],
+     [
+      318,
+      "if pre_reply is not None:"
+     ],
+     [
+      319,
+      "    yield _sse({\"type\": \"token\", \"content\": pre_reply})  # 模板内容当作一个 token 事件推出"
+     ]
+    ]
+   },
+   {
+    "label": "调用路由",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 324,
+    "watch": "req.message, pre_reply",
+    "value": "('先改简历，再练面试', None)",
+    "why": "执行到这里说明规则没命中。Step Into 进入 _llm_route，或在 257 行下断点后按 Resume。此时 decision 还没赋值，要等异步调用返回后再看。",
+    "fn": "event_generator()",
+    "code": [
+     [
+      323,
+      "# ── Step 1：LLM 路由判断 ────────────────────────────"
+     ],
+     [
+      324,
+      "decision = await _llm_route(req.message)      # 得到 _RouteResult（label/agent_type/mode/...）"
+     ],
+     [
+      325,
+      ""
+     ]
+    ]
+   },
+   {
+    "label": "选择模型",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 257,
+    "watch": "message",
+    "value": "先改简历，再练面试",
+    "why": "第 324 行调用 _llm_route。此处获取 intent 模型，temperature=0。练习只固定模型输出，提示词拼接、解析、分支判断都由项目执行。",
+    "fn": "_llm_route()",
+    "code": [
+     [
+      256,
+      "try:"
+     ],
+     [
+      257,
+      "    llm = get_llm(\"intent\", temperature=0)       # 取\"intent\"专用模型（3.4 配置），温度0求稳定"
+     ],
+     [
+      258,
+      "    resp = await llm.ainvoke([                    # 调 LLM"
+     ]
+    ]
+   },
+   {
+    "label": "路由提示词",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 258,
+    "watch": "_ROUTE_PROMPT.format(message=message).splitlines()[-1]",
+    "value": "用户输入：先改简历，再练面试",
+    "why": "看第 198–211 行的六种标签。把完整表达式 _ROUTE_PROMPT.format(message=message) 放入 Watches，就能看见拼好的提示词和 JSON 格式要求。",
+    "fn": "_llm_route()",
+    "code": [
+     [
+      257,
+      "llm = get_llm(\"intent\", temperature=0)       # 取\"intent\"专用模型（3.4 配置），温度0求稳定"
+     ],
+     [
+      258,
+      "resp = await llm.ainvoke([                    # 调 LLM"
+     ],
+     [
+      259,
+      "    HumanMessage(content=_ROUTE_PROMPT.format(message=message))"
+     ]
+    ]
+   },
+   {
+    "label": "读取 JSON",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 262,
+    "watch": "raw",
+    "value": "{\"label\":\"multi_agent\",\"reason\":\"同时需要简历审查和模拟面试\"}",
+    "why": "在执行这行之前只有 raw 字符串。Step Over 后再看 parsed 字典。固定返回让每次调试的结果可复现。",
+    "fn": "_llm_route()",
+    "code": [
+     [
+      261,
+      "raw = resp.text.strip()"
+     ],
+     [
+      262,
+      "parsed = json.loads(raw)                      # 解析 LLM 返回的 JSON"
+     ],
+     [
+      263,
+      "label = parsed.get(\"label\", \"qa\").strip().lower()    # 取 label（缺省 qa）"
+     ]
+    ]
+   },
+   {
+    "label": "检查标签",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 266,
+    "watch": "label, reason",
+    "value": "multi_agent · 同时需要简历审查和模拟面试",
+    "why": "标签已去掉空白并转成小写。合法标签集合是 _VALID_LABELS。缺少 label 默认 qa，未知字符串会在第 268 行被改成 qa。",
+    "fn": "_llm_route()",
+    "code": [
+     [
+      265,
+      ""
+     ],
+     [
+      266,
+      "if label not in _VALID_LABELS:               # LLM 返回了非法 label → 降级 qa"
+     ],
+     [
+      267,
+      "    logger.warning(\"unified_chat.llm_route_unknown_label\", label=label, fallback=\"qa\")"
+     ]
+    ]
+   },
+   {
+    "label": "映射模式",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 277,
+    "watch": "label, _LABEL_TO_AGENT[label].value, _LABEL_TO_MODE[label].value",
+    "value": "('multi_agent', 'qa', 'pipeline')",
+    "why": "multi_agent 和 clarify 都借用 qa 作为 agent_type 占位。真正的分发依据是 label，前端还可以查看 execution_mode。",
+    "fn": "_llm_route()",
+    "code": [
+     [
+      276,
+      ""
+     ],
+     [
+      277,
+      "return _RouteResult(                              # 组装路由结果"
+     ],
+     [
+      278,
+      "    label=label,"
+     ]
+    ]
+   },
+   {
+    "label": "发送决策",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 327,
+    "watch": "decision.label, decision.confidence, decision.execution_mode.value",
+    "value": "('multi_agent', 0.85, 'pipeline')",
+    "why": "routing_decision 事件供页面展示，0.85 是第 281 行写死的值。它既不会决定是否检索，也不会与检索阈值 0.75 比较。",
+    "fn": "event_generator()",
+    "code": [
+     [
+      326,
+      "# ── Step 2：推送路由决策卡片（前端显示\"已转接到 XX\"）──────"
+     ],
+     [
+      327,
+      "yield _sse({"
+     ],
+     [
+      328,
+      "    \"type\":           \"routing_decision\","
+     ]
+    ]
+   },
+   {
+    "label": "选择分支",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 340,
+    "watch": "label",
+    "value": "multi_agent → 展示两步计划",
+    "why": "接下来检查 multi_agent 或进入兜底追问。agent_type 虽为 qa，这里不会运行 QA 图。",
+    "fn": "event_generator()",
+    "code": [
+     [
+      339,
+      "# ── 3a：qa → 流式执行 QA Agent ──────────────────────"
+     ],
+     [
+      340,
+      "if label == \"qa\":"
+     ],
+     [
+      341,
+      "    async for event in _stream_qa_agent(req, current_user):  # 把 QA 的流式事件透传出去"
+     ]
+    ]
+   },
+   {
+    "label": "返回计划",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 356,
+    "watch": "decision.label, decision.agent_type.value",
+    "value": "('multi_agent', 'qa')",
+    "why": "这里构造 pipeline_plan，包含简历审查和模拟面试两个入口。当前请求不会自动执行这两张图。",
+    "fn": "event_generator()",
+    "code": [
+     [
+      355,
+      "elif label == \"multi_agent\":"
+     ],
+     [
+      356,
+      "    yield _sse({"
+     ],
+     [
+      357,
+      "        \"type\":     \"pipeline_plan\","
+     ]
+    ]
+   },
+   {
+    "label": "结束请求",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 393,
+    "watch": "decision.execution_mode.value",
+    "value": "pipeline",
+    "why": "计划卡里的两个按钮分别跳到 /resume 和 /interview。独立的 pipeline 练习才会演示 59 分与 60 分的边界。",
+    "fn": "event_generator()",
+    "code": [
+     [
+      392,
+      ""
+     ],
+     [
+      393,
+      "yield _sse({\"type\": \"done\"})                  # 所有分支最终都推一个 done 收尾"
+     ],
+     [
+      394,
+      ""
+     ]
+    ]
+   },
+   {
+    "label": "核对事件",
+    "path": "docs/learning/intent_lab.py",
+    "line": 72,
+    "watch": "route_model.call_count, roles, milvus.hybrid_search.call_count",
+    "value": "(1, [], 0)",
+    "why": "分别是外层取模型次数、QA 内部取模型顺序、混合检索次数。控制台合并连续同类事件后应看到 routing_decision → pipeline_plan → done。",
+    "fn": "run_intent()",
+    "code": [
+     [
+      71,
+      "roles = [call.args[0] for call in qa_model.call_args_list]"
+     ],
+     [
+      72,
+      "print(\"外层取模型次数\", route_model.call_count, \"QA 内层取模型顺序\", roles)"
+     ],
+     [
+      73,
+      "kinds = (event[\"type\"] for event in events)"
+     ]
+    ]
+   }
+  ],
+  "api": "POST /api/v1/chat/stream · backend/api/v1/unified_chat.py:295",
+  "intro": "用进程内的 FastAPI 运行真实统一路由与 SSE。身份和外部服务模拟，未启动前端。本次没有执行任何 Agent 图。",
+  "experiment": "在第 266 行停住，把 label 改为 'unknown' 再继续。观察第 268 行如何将它改为 qa。对比 intent_error，前者 JSON 合法，后者在解析时失败。"
+ },
+ {
+  "id": "intent_clarify",
+  "name": "澄清",
+  "sub": "clarify",
+  "goal": "“帮我弄一下” → 追问具体需求",
+  "msg": "帮我弄一下",
+  "mode": "clarify",
+  "why": "需求不明确",
+  "out": "追问具体需求",
+  "end": "routing_decision → guidance → done",
+  "to": 10,
+  "groups": [
+   {
+    "name": "接收与预判",
+    "first": 0
+   },
+   {
+    "name": "识别意图",
+    "first": 6
+   },
+   {
+    "name": "分发处理",
+    "first": 12
+   }
+  ],
+  "steps": [
+   {
+    "label": "发送请求",
+    "path": "docs/learning/intent_lab.py",
+    "line": 63,
+    "watch": "payload",
+    "value": "message = “帮我弄一下” · session_id = intent_clarify",
+    "why": "在第 63 行左侧打断点，右键 Debug 主脚本。练习向进程内的 FastAPI 发起 POST。真实统一聊天页由 UnifiedChatView.vue:241 发送同样的两个字段。",
+    "fn": "run_intent()",
+    "code": [
+     [
+      62,
+      "async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url=\"http://lab\") as client:"
+     ],
+     [
+      63,
+      "    response = await client.post(\"/api/v1/chat/stream\", json=payload)"
+     ],
+     [
+      64,
+      "    response.raise_for_status()"
+     ]
+    ]
+   },
+   {
+    "label": "接收消息",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 395,
+    "watch": "req.message, req.session_id",
+    "value": "('帮我弄一下', 'intent_clarify')",
+    "why": "FastAPI 已构造 UnifiedChatRequest，message 限 1–2000 个字符。此行返回 SSE 响应，服务器随后迭代 event_generator 才开始判断意图。",
+    "fn": "unified_chat_stream()",
+    "code": [
+     [
+      394,
+      ""
+     ],
+     [
+      395,
+      "return EventSourceResponse(event_generator())     # 用 SSE 响应包装生成器"
+     ],
+     [
+      396,
+      ""
+     ]
+    ]
+   },
+   {
+    "label": "进入规则",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 317,
+    "watch": "req.message",
+    "value": "帮我弄一下",
+    "why": "这里才开始识别用户意图。用 Step Into 进 _pre_filter，也可以在第 176 行打断点后按 Resume。",
+    "fn": "event_generator()",
+    "code": [
+     [
+      316,
+      "# ── Step 0：规则前置拦截（零 Token，五类模板回复）──────────"
+     ],
+     [
+      317,
+      "pre_reply = _pre_filter(req.message)          # 命中则返回模板字符串，否则 None"
+     ],
+     [
+      318,
+      "if pre_reply is not None:"
+     ]
+    ]
+   },
+   {
+    "label": "清洗文本",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 176,
+    "watch": "t, t_lower",
+    "value": "('帮我弄一下', '帮我弄一下')",
+    "why": "去掉首尾空白、转小写并去掉尾部标点。问候、感谢、告别用整句匹配，身份与功能询问用正则检查原文 t。",
+    "fn": "_pre_filter()",
+    "code": [
+     [
+      175,
+      "# 类别一：问候（精确匹配整句）"
+     ],
+     [
+      176,
+      "if t_lower in _HELLO_KEYWORDS:"
+     ],
+     [
+      177,
+      "    return _REPLY_HELLO"
+     ]
+    ]
+   },
+   {
+    "label": "判断命中",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 318,
+    "watch": "pre_reply is None",
+    "value": "True · 没有命中模板",
+    "why": "pre_reply 没有可直接返回的文本。接下来第 324 行将原始请求交给 _llm_route，和第 176 行的清洗值区分开。",
+    "fn": "event_generator()",
+    "code": [
+     [
+      317,
+      "pre_reply = _pre_filter(req.message)          # 命中则返回模板字符串，否则 None"
+     ],
+     [
+      318,
+      "if pre_reply is not None:"
+     ],
+     [
+      319,
+      "    yield _sse({\"type\": \"token\", \"content\": pre_reply})  # 模板内容当作一个 token 事件推出"
+     ]
+    ]
+   },
+   {
+    "label": "调用路由",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 324,
+    "watch": "req.message, pre_reply",
+    "value": "('帮我弄一下', None)",
+    "why": "执行到这里说明规则没命中。Step Into 进入 _llm_route，或在 257 行下断点后按 Resume。此时 decision 还没赋值，要等异步调用返回后再看。",
+    "fn": "event_generator()",
+    "code": [
+     [
+      323,
+      "# ── Step 1：LLM 路由判断 ────────────────────────────"
+     ],
+     [
+      324,
+      "decision = await _llm_route(req.message)      # 得到 _RouteResult（label/agent_type/mode/...）"
+     ],
+     [
+      325,
+      ""
+     ]
+    ]
+   },
+   {
+    "label": "选择模型",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 257,
+    "watch": "message",
+    "value": "帮我弄一下",
+    "why": "第 324 行调用 _llm_route。此处获取 intent 模型，temperature=0。练习只固定模型输出，提示词拼接、解析、分支判断都由项目执行。",
+    "fn": "_llm_route()",
+    "code": [
+     [
+      256,
+      "try:"
+     ],
+     [
+      257,
+      "    llm = get_llm(\"intent\", temperature=0)       # 取\"intent\"专用模型（3.4 配置），温度0求稳定"
+     ],
+     [
+      258,
+      "    resp = await llm.ainvoke([                    # 调 LLM"
+     ]
+    ]
+   },
+   {
+    "label": "路由提示词",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 258,
+    "watch": "_ROUTE_PROMPT.format(message=message).splitlines()[-1]",
+    "value": "用户输入：帮我弄一下",
+    "why": "看第 198–211 行的六种标签。把完整表达式 _ROUTE_PROMPT.format(message=message) 放入 Watches，就能看见拼好的提示词和 JSON 格式要求。",
+    "fn": "_llm_route()",
+    "code": [
+     [
+      257,
+      "llm = get_llm(\"intent\", temperature=0)       # 取\"intent\"专用模型（3.4 配置），温度0求稳定"
+     ],
+     [
+      258,
+      "resp = await llm.ainvoke([                    # 调 LLM"
+     ],
+     [
+      259,
+      "    HumanMessage(content=_ROUTE_PROMPT.format(message=message))"
+     ]
+    ]
+   },
+   {
+    "label": "读取 JSON",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 262,
+    "watch": "raw",
+    "value": "{\"label\":\"clarify\",\"reason\":\"需求不明确\"}",
+    "why": "在执行这行之前只有 raw 字符串。Step Over 后再看 parsed 字典。固定返回让每次调试的结果可复现。",
+    "fn": "_llm_route()",
+    "code": [
+     [
+      261,
+      "raw = resp.text.strip()"
+     ],
+     [
+      262,
+      "parsed = json.loads(raw)                      # 解析 LLM 返回的 JSON"
+     ],
+     [
+      263,
+      "label = parsed.get(\"label\", \"qa\").strip().lower()    # 取 label（缺省 qa）"
+     ]
+    ]
+   },
+   {
+    "label": "检查标签",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 266,
+    "watch": "label, reason",
+    "value": "clarify · 需求不明确",
+    "why": "标签已去掉空白并转成小写。合法标签集合是 _VALID_LABELS。缺少 label 默认 qa，未知字符串会在第 268 行被改成 qa。",
+    "fn": "_llm_route()",
+    "code": [
+     [
+      265,
+      ""
+     ],
+     [
+      266,
+      "if label not in _VALID_LABELS:               # LLM 返回了非法 label → 降级 qa"
+     ],
+     [
+      267,
+      "    logger.warning(\"unified_chat.llm_route_unknown_label\", label=label, fallback=\"qa\")"
+     ]
+    ]
+   },
+   {
+    "label": "映射模式",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 277,
+    "watch": "label, _LABEL_TO_AGENT[label].value, _LABEL_TO_MODE[label].value",
+    "value": "('clarify', 'qa', 'clarify')",
+    "why": "multi_agent 和 clarify 都借用 qa 作为 agent_type 占位。真正的分发依据是 label，前端还可以查看 execution_mode。",
+    "fn": "_llm_route()",
+    "code": [
+     [
+      276,
+      ""
+     ],
+     [
+      277,
+      "return _RouteResult(                              # 组装路由结果"
+     ],
+     [
+      278,
+      "    label=label,"
+     ]
+    ]
+   },
+   {
+    "label": "发送决策",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 327,
+    "watch": "decision.label, decision.confidence, decision.execution_mode.value",
+    "value": "('clarify', 0.85, 'clarify')",
+    "why": "routing_decision 事件供页面展示，0.85 是第 281 行写死的值。它既不会决定是否检索，也不会与检索阈值 0.75 比较。",
+    "fn": "event_generator()",
+    "code": [
+     [
+      326,
+      "# ── Step 2：推送路由决策卡片（前端显示\"已转接到 XX\"）──────"
+     ],
+     [
+      327,
+      "yield _sse({"
+     ],
+     [
+      328,
+      "    \"type\":           \"routing_decision\","
+     ]
+    ]
+   },
+   {
+    "label": "选择分支",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 340,
+    "watch": "label",
+    "value": "clarify → 追问具体需求",
+    "why": "接下来检查 multi_agent 或进入兜底追问。agent_type 虽为 qa，这里不会运行 QA 图。",
+    "fn": "event_generator()",
+    "code": [
+     [
+      339,
+      "# ── 3a：qa → 流式执行 QA Agent ──────────────────────"
+     ],
+     [
+      340,
+      "if label == \"qa\":"
+     ],
+     [
+      341,
+      "    async for event in _stream_qa_agent(req, current_user):  # 把 QA 的流式事件透传出去"
+     ]
+    ]
+   },
+   {
+    "label": "生成追问",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 385,
+    "watch": "decision.execution_mode.value",
+    "value": "clarify",
+    "why": "追问通过 guidance 返回，action_label 和 action_url 都为空，因此页面没有跳转按钮。",
+    "fn": "event_generator()",
+    "code": [
+     [
+      384,
+      "else:"
+     ],
+     [
+      385,
+      "    yield _sse({"
+     ],
+     [
+      386,
+      "        \"type\":    \"guidance\","
+     ]
+    ]
+   },
+   {
+    "label": "结束请求",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 393,
+    "watch": "decision.label",
+    "value": "clarify",
+    "why": "本次到这里结束。用户补充信息后会发起下一次请求。路由模型的提示词只包含本次 message。",
+    "fn": "event_generator()",
+    "code": [
+     [
+      392,
+      ""
+     ],
+     [
+      393,
+      "yield _sse({\"type\": \"done\"})                  # 所有分支最终都推一个 done 收尾"
+     ],
+     [
+      394,
+      ""
+     ]
+    ]
+   },
+   {
+    "label": "核对事件",
+    "path": "docs/learning/intent_lab.py",
+    "line": 72,
+    "watch": "route_model.call_count, roles, milvus.hybrid_search.call_count",
+    "value": "(1, [], 0)",
+    "why": "分别是外层取模型次数、QA 内部取模型顺序、混合检索次数。控制台合并连续同类事件后应看到 routing_decision → guidance → done。",
+    "fn": "run_intent()",
+    "code": [
+     [
+      71,
+      "roles = [call.args[0] for call in qa_model.call_args_list]"
+     ],
+     [
+      72,
+      "print(\"外层取模型次数\", route_model.call_count, \"QA 内层取模型顺序\", roles)"
+     ],
+     [
+      73,
+      "kinds = (event[\"type\"] for event in events)"
+     ]
+    ]
+   }
+  ],
+  "api": "POST /api/v1/chat/stream · backend/api/v1/unified_chat.py:295",
+  "intro": "用进程内的 FastAPI 运行真实统一路由与 SSE。身份和外部服务模拟，未启动前端。本次没有执行任何 Agent 图。",
+  "experiment": "在第 266 行停住，把 label 改为 'unknown' 再继续。观察第 268 行如何将它改为 qa。对比 intent_error，前者 JSON 合法，后者在解析时失败。"
+ },
+ {
+  "id": "intent_error",
+  "name": "解析异常",
+  "sub": "qa",
+  "goal": "“Redis 是什么？” → 降级到 QA",
+  "msg": "Redis 是什么？",
+  "mode": "single",
+  "why": "路由判断异常，默认转入智能问答",
+  "out": "降级到 QA",
+  "end": "routing_decision → progress → token → meta → done",
+  "to": 10,
+  "groups": [
+   {
+    "name": "接收与预判",
+    "first": 0
+   },
+   {
+    "name": "识别意图",
+    "first": 6
+   },
+   {
+    "name": "进入问答图",
+    "first": 12
+   },
+   {
+    "name": "检索与返回",
+    "first": 18
+   }
+  ],
+  "steps": [
+   {
+    "label": "发送请求",
+    "path": "docs/learning/intent_lab.py",
+    "line": 63,
+    "watch": "payload",
+    "value": "message = “Redis 是什么？” · session_id = intent_error",
+    "why": "在第 63 行左侧打断点，右键 Debug 主脚本。练习向进程内的 FastAPI 发起 POST。真实统一聊天页由 UnifiedChatView.vue:241 发送同样的两个字段。",
+    "fn": "run_intent()",
+    "code": [
+     [
+      62,
+      "async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url=\"http://lab\") as client:"
+     ],
+     [
+      63,
+      "    response = await client.post(\"/api/v1/chat/stream\", json=payload)"
+     ],
+     [
+      64,
+      "    response.raise_for_status()"
+     ]
+    ]
+   },
+   {
+    "label": "接收消息",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 395,
+    "watch": "req.message, req.session_id",
+    "value": "('Redis 是什么？', 'intent_error')",
+    "why": "FastAPI 已构造 UnifiedChatRequest，message 限 1–2000 个字符。此行返回 SSE 响应，服务器随后迭代 event_generator 才开始判断意图。",
+    "fn": "unified_chat_stream()",
+    "code": [
+     [
+      394,
+      ""
+     ],
+     [
+      395,
+      "return EventSourceResponse(event_generator())     # 用 SSE 响应包装生成器"
+     ],
+     [
+      396,
+      ""
+     ]
+    ]
+   },
+   {
+    "label": "进入规则",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 317,
+    "watch": "req.message",
+    "value": "Redis 是什么？",
+    "why": "这里才开始识别用户意图。用 Step Into 进 _pre_filter，也可以在第 176 行打断点后按 Resume。",
+    "fn": "event_generator()",
+    "code": [
+     [
+      316,
+      "# ── Step 0：规则前置拦截（零 Token，五类模板回复）──────────"
+     ],
+     [
+      317,
+      "pre_reply = _pre_filter(req.message)          # 命中则返回模板字符串，否则 None"
+     ],
+     [
+      318,
+      "if pre_reply is not None:"
+     ]
+    ]
+   },
+   {
+    "label": "清洗文本",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 176,
+    "watch": "t, t_lower",
+    "value": "('Redis 是什么？', 'redis 是什么')",
+    "why": "去掉首尾空白、转小写并去掉尾部标点。问候、感谢、告别用整句匹配，身份与功能询问用正则检查原文 t。",
+    "fn": "_pre_filter()",
+    "code": [
+     [
+      175,
+      "# 类别一：问候（精确匹配整句）"
+     ],
+     [
+      176,
+      "if t_lower in _HELLO_KEYWORDS:"
+     ],
+     [
+      177,
+      "    return _REPLY_HELLO"
+     ]
+    ]
+   },
+   {
+    "label": "判断命中",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 318,
+    "watch": "pre_reply is None",
+    "value": "True · 没有命中模板",
+    "why": "pre_reply 没有可直接返回的文本。接下来第 324 行将原始请求交给 _llm_route，和第 176 行的清洗值区分开。",
+    "fn": "event_generator()",
+    "code": [
+     [
+      317,
+      "pre_reply = _pre_filter(req.message)          # 命中则返回模板字符串，否则 None"
+     ],
+     [
+      318,
+      "if pre_reply is not None:"
+     ],
+     [
+      319,
+      "    yield _sse({\"type\": \"token\", \"content\": pre_reply})  # 模板内容当作一个 token 事件推出"
+     ]
+    ]
+   },
+   {
+    "label": "调用路由",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 324,
+    "watch": "req.message, pre_reply",
+    "value": "('Redis 是什么？', None)",
+    "why": "执行到这里说明规则没命中。Step Into 进入 _llm_route，或在 257 行下断点后按 Resume。此时 decision 还没赋值，要等异步调用返回后再看。",
+    "fn": "event_generator()",
+    "code": [
+     [
+      323,
+      "# ── Step 1：LLM 路由判断 ────────────────────────────"
+     ],
+     [
+      324,
+      "decision = await _llm_route(req.message)      # 得到 _RouteResult（label/agent_type/mode/...）"
+     ],
+     [
+      325,
+      ""
+     ]
+    ]
+   },
+   {
+    "label": "选择模型",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 257,
+    "watch": "message",
+    "value": "Redis 是什么？",
+    "why": "第 324 行调用 _llm_route。此处获取 intent 模型，temperature=0。练习只固定模型输出，提示词拼接、解析、分支判断都由项目执行。",
+    "fn": "_llm_route()",
+    "code": [
+     [
+      256,
+      "try:"
+     ],
+     [
+      257,
+      "    llm = get_llm(\"intent\", temperature=0)       # 取\"intent\"专用模型（3.4 配置），温度0求稳定"
+     ],
+     [
+      258,
+      "    resp = await llm.ainvoke([                    # 调 LLM"
+     ]
+    ]
+   },
+   {
+    "label": "路由提示词",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 258,
+    "watch": "_ROUTE_PROMPT.format(message=message).splitlines()[-1]",
+    "value": "用户输入：Redis 是什么？",
+    "why": "看第 198–211 行的六种标签。把完整表达式 _ROUTE_PROMPT.format(message=message) 放入 Watches，就能看见拼好的提示词和 JSON 格式要求。",
+    "fn": "_llm_route()",
+    "code": [
+     [
+      257,
+      "llm = get_llm(\"intent\", temperature=0)       # 取\"intent\"专用模型（3.4 配置），温度0求稳定"
+     ],
+     [
+      258,
+      "resp = await llm.ainvoke([                    # 调 LLM"
+     ],
+     [
+      259,
+      "    HumanMessage(content=_ROUTE_PROMPT.format(message=message))"
+     ]
+    ]
+   },
+   {
+    "label": "读取 JSON",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 262,
+    "watch": "raw",
+    "value": "{　（截断的 JSON）",
+    "why": "单步执行 json.loads 会抛出 JSONDecodeError。下一处看第 273 行，异常被捕获。",
+    "fn": "_llm_route()",
+    "code": [
+     [
+      261,
+      "raw = resp.text.strip()"
+     ],
+     [
+      262,
+      "parsed = json.loads(raw)                      # 解析 LLM 返回的 JSON"
+     ],
+     [
+      263,
+      "label = parsed.get(\"label\", \"qa\").strip().lower()    # 取 label（缺省 qa）"
+     ]
+    ]
+   },
+   {
+    "label": "捕获异常",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 273,
+    "watch": "type(e).__name__",
+    "value": "JSONDecodeError",
+    "why": "异常分支把 label 设成 qa，并重写 reason。与第 266 行的未知标签分支不同，这里连 JSON 都没解析成功。",
+    "fn": "_llm_route()",
+    "code": [
+     [
+      272,
+      "except Exception as e:                            # 调用/解析失败 → 降级 qa，不阻断流"
+     ],
+     [
+      273,
+      "    logger.warning(\"unified_chat.llm_route_failed\", error=str(e), fallback=\"qa\")"
+     ],
+     [
+      274,
+      "    label  = \"qa\""
+     ]
+    ]
+   },
+   {
+    "label": "映射模式",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 277,
+    "watch": "label, _LABEL_TO_AGENT[label].value, _LABEL_TO_MODE[label].value",
+    "value": "('qa', 'qa', 'single')",
+    "why": "label 决定真实分支。single 说明请求只针对一个功能，是否进入业务图还要看后面的代码。",
+    "fn": "_llm_route()",
+    "code": [
+     [
+      276,
+      ""
+     ],
+     [
+      277,
+      "return _RouteResult(                              # 组装路由结果"
+     ],
+     [
+      278,
+      "    label=label,"
+     ]
+    ]
+   },
+   {
+    "label": "发送决策",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 327,
+    "watch": "decision.label, decision.confidence, decision.execution_mode.value",
+    "value": "('qa', 0.85, 'single')",
+    "why": "routing_decision 事件供页面展示，0.85 是第 281 行写死的值。它既不会决定是否检索，也不会与检索阈值 0.75 比较。",
+    "fn": "event_generator()",
+    "code": [
+     [
+      326,
+      "# ── Step 2：推送路由决策卡片（前端显示\"已转接到 XX\"）──────"
+     ],
+     [
+      327,
+      "yield _sse({"
+     ],
+     [
+      328,
+      "    \"type\":           \"routing_decision\","
+     ]
+    ]
+   },
+   {
+    "label": "选择分支",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 340,
+    "watch": "label",
+    "value": "qa → 降级到 QA",
+    "why": "本次会进入 _stream_qa_agent。它直接运行缓存的 QA 图，绕过普通问答接口 qa.py:70 和 Orchestrator.handle。",
+    "fn": "event_generator()",
+    "code": [
+     [
+      339,
+      "# ── 3a：qa → 流式执行 QA Agent ──────────────────────"
+     ],
+     [
+      340,
+      "if label == \"qa\":"
+     ],
+     [
+      341,
+      "    async for event in _stream_qa_agent(req, current_user):  # 把 QA 的流式事件透传出去"
+     ]
+    ]
+   },
+   {
+    "label": "取 QA 图",
+    "path": "backend/core/orchestrator.py",
+    "line": 101,
+    "watch": "agent_type.value, len(self._agent_graphs)",
+    "value": "新进程里为 ('qa', 0)",
+    "why": "从 unified_chat.py:408 进入编排器的 _get_agent_graph。首次在第 104 行编译 QA 图，以后命中缓存便复用。",
+    "fn": "_get_agent_graph()",
+    "code": [
+     [
+      100,
+      "\"\"\""
+     ],
+     [
+      101,
+      "if agent_type not in self._agent_graphs:        # 缓存里没有 → 首次加载"
+     ],
+     [
+      102,
+      "    if agent_type == AgentType.QA:"
+     ]
+    ]
+   },
+   {
+    "label": "会话状态",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 427,
+    "watch": "config['configurable']['thread_id'], initial_state['course_id']",
+    "value": "('student_student1_session_intent_error', None)",
+    "why": "thread_id 将学生与会话绑定。此处 PRECISE 只是占位，课程范围为空。循环会重复暂停，第一次看完即可关闭此断点。",
+    "fn": "_stream_qa_agent()",
+    "code": [
+     [
+      426,
+      "# astream_events 流式跑 QA 图，逐事件处理"
+     ],
+     [
+      427,
+      "async for event in graph.astream_events(initial_state, config=config, version=\"v2\"):"
+     ],
+     [
+      428,
+      "    evt  = event[\"event\"]                            # 事件类型"
+     ]
+    ]
+   },
+   {
+    "label": "内部分类",
+    "path": "backend/agents/qa/nodes.py",
+    "line": 280,
+    "watch": "original_query",
+    "value": "Redis 是什么？",
+    "why": "这一步已在 QA 内部。问题没有命中闲聊或“课程、作业”等专业关键词，交给 _determine_rag_strategy 选择查询方式。",
+    "fn": "classify_query_node()",
+    "code": [
+     [
+      279,
+      "    return {**_base, \"query_type\": strategy}"
+     ],
+     [
+      280,
+      "strategy = await _determine_rag_strategy(original_query)"
+     ],
+     [
+      281,
+      "logger.info(\"classify_query.by_relay\", strategy=strategy)"
+     ]
+    ]
+   },
+   {
+    "label": "读取策略",
+    "path": "backend/agents/qa/nodes.py",
+    "line": 191,
+    "watch": "label",
+    "value": "PRECISE",
+    "why": "第二次取 intent 模型读取的是检索策略。GENERAL 表示通用回答，PRECISE 直接检索，VAGUE 先生成假设文档，BROAD 先拆成多个查询。",
+    "fn": "_determine_rag_strategy()",
+    "code": [
+     [
+      190,
+      "label = _get_message_content(resp).strip().upper()"
+     ],
+     [
+      191,
+      "if label in (\"GENERAL\", \"PRECISE\", \"VAGUE\", \"BROAD\"):"
+     ],
+     [
+      192,
+      "    return label"
+     ]
+    ]
+   },
+   {
+    "label": "条件边",
+    "path": "backend/agents/qa/graph.py",
+    "line": 30,
+    "watch": "qt",
+    "value": "PRECISE → retrieve",
+    "why": "看同一文件第 85–94 行的映射。外层 label=qa 选择业务，内层 qt=PRECISE 决定业务内下一节点。",
+    "fn": "_route_by_query_type()",
+    "code": [
+     [
+      29,
+      "qt = state.get(\"query_type\", \"PRECISE\").upper()"
+     ],
+     [
+      30,
+      "if qt == \"GENERAL\" and state.get(\"enable_web_search\", False):"
+     ],
+     [
+      31,
+      "    return \"GENERAL_WEB\""
+     ]
+    ]
+   },
+   {
+    "label": "双路召回",
+    "path": "backend/core/knowledge_base.py",
+    "line": 222,
+    "watch": "len(query_embedding), len(query_sparse), filters",
+    "value": "1024 维、3 项关键词，仅过滤租户 lab",
+    "why": "两路是稠密语义和稀疏关键词。当前请求没有 course_id。项目把 0.7 和 0.3 交给 Milvus，练习直接提供模拟融合候选。",
+    "fn": "_hybrid_search()",
+    "code": [
+     [
+      221,
+      "# 两路结果在 Milvus 服务端并行检索，融合后返回"
+     ],
+     [
+      222,
+      "results = self._client.hybrid_search("
+     ],
+     [
+      223,
+      "    collection_name=COLLECTION_NAME,"
+     ]
+    ]
+   },
+   {
+    "label": "精排分数",
+    "path": "backend/core/reranker.py",
+    "line": 48,
+    "watch": "ranked[0].original_index, confidence",
+    "value": "(1, 0.92)",
+    "why": "原来排第二的“缓存讲义”经过精排升到首位。真实排序代码使用模拟分数。工作线程到这里停住后继续即可回到图。",
+    "fn": "retrieve()",
+    "code": [
+     [
+      47,
+      "logger.info(\"reranker.done\", candidates=len(texts), confidence=confidence)"
+     ],
+     [
+      48,
+      "return ranked, confidence"
+     ]
+    ]
+   },
+   {
+    "label": "回答分支",
+    "path": "backend/agents/qa/graph.py",
+    "line": 44,
+    "watch": "state['is_high_confidence'], state['confidence']",
+    "value": "(True, 0.92)",
+    "why": "QA 节点根据 0.92 ≥ 0.75 选择 generate_rag。用于决策的分数来自精排，路由卡展示的 0.85 不参与。",
+    "fn": "_route_by_confidence()",
+    "code": [
+     [
+      43,
+      "\"\"\""
+     ],
+     [
+      44,
+      "if state.get(\"is_high_confidence\", False):"
+     ],
+     [
+      45,
+      "    return \"high\""
+     ]
+    ]
+   },
+   {
+    "label": "逐字返回",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 439,
+    "watch": "node, chunk.content",
+    "value": "首次为 ('generate_rag', 'R')",
+    "why": "流式事件只透传生成节点的文本。第 433 行还会发送 progress。观察前两个字后取消本行断点，避免每个字都停。",
+    "fn": "_stream_qa_agent()",
+    "code": [
+     [
+      438,
+      "if chunk and chunk.content:"
+     ],
+     [
+      439,
+      "    yield _sse({\"type\": \"token\", \"content\": chunk.content})"
+     ],
+     [
+      440,
+      ""
+     ]
+    ]
+   },
+   {
+    "label": "返回来源",
+    "path": "backend/api/v1/unified_chat.py",
+    "line": 458,
+    "watch": "answer_mode, confidence, sources",
+    "value": "rag · 0.92 · 缓存讲义、Redis 入门、数据库概论",
+    "why": "从生成节点结束事件收集元数据，发送 meta。回到第 393 行发送 done，客户端再读取完整事件流。",
+    "fn": "_stream_qa_agent()",
+    "code": [
+     [
+      457,
+      "if answer_mode:"
+     ],
+     [
+      458,
+      "    yield _sse({\"type\": \"meta\", \"answer_mode\": answer_mode, \"confidence\": confidence, \"sources\": sources})"
+     ],
+     [
+      459,
+      ""
+     ]
+    ]
+   },
+   {
+    "label": "核对事件",
+    "path": "docs/learning/intent_lab.py",
+    "line": 72,
+    "watch": "route_model.call_count, roles, milvus.hybrid_search.call_count",
+    "value": "(1, ['intent', 'qa'], 1)",
+    "why": "分别是外层取模型次数、QA 内部取模型顺序、混合检索次数。控制台合并连续同类事件后应看到 routing_decision → progress → token → meta → done。",
+    "fn": "run_intent()",
+    "code": [
+     [
+      71,
+      "roles = [call.args[0] for call in qa_model.call_args_list]"
+     ],
+     [
+      72,
+      "print(\"外层取模型次数\", route_model.call_count, \"QA 内层取模型顺序\", roles)"
+     ],
+     [
+      73,
+      "kinds = (event[\"type\"] for event in events)"
+     ]
+    ]
+   }
+  ],
+  "api": "POST /api/v1/chat/stream · backend/api/v1/unified_chat.py:295",
+  "intro": "用进程内的 FastAPI 运行真实统一路由与 SSE。身份和外部服务模拟，未启动前端。本例继续运行真实 QA 图与检索客户端。",
+  "experiment": "对比 intent_qa 的第 262 行。两次都走 QA，路由理由和是否进入 except 不同。"
+ }
+]</script>
+<script>
+"use strict";
+const el=id=>document.getElementById(id);
+const data=JSON.parse(el("data").textContent);
+const colors=["#225bb8","#007d75","#a24b17","#7450b2","#225bb8","#007d75","#794bb4","#9b5119","#236d88","#6c5682"];
+const icons=[
+'M4 4h16v12H10l-5 4v-4H4z M8 8h8 M8 12h5',
+'M5 3h10l4 4v14H5z M15 3v5h4 M9 12h6 M9 16h5',
+'M5 3h14v18H5z M8 8h8 M8 13l3 3 5-5',
+'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3 M5 11v1a7 7 0 0 0 14 0v-1 M12 19v3',
+'M10 3a7 7 0 1 0 .01 14A7 7 0 0 0 10 3 M15 15l6 6 M7 10h6 M10 7v6',
+'M4 10a8.4 8.4 0 1 1 2 8 M4 5v5h5 M12 7v5l4 2',
+'M4 4h16v16H4z M8 4v7l4-3 4 3V4 M8 16h8',
+'M3 6l9-4 9 4-9 4z M3 12l9 4 9-4 M3 18l9 4 9-4',
+'M3 11h1 M7 7v10 M12 3v18 M17 7v10 M21 11h1',
+'M3 3h6v6H3z M15 15h6v6h-6z M6 9v9h9 M9 6h9v5 M16 9l2 2 2-2'
+];
+const symbol=i=>'<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round"><path d="'+icons[i]+'"/></svg>';
+let r=-1,s=0,route,point;
+function button(cls,action,html){
+ const b=document.createElement("button");b.className=cls;b.innerHTML=html;b.onclick=action;return b;
+}
+const home=10;
+const section=i=>i>=home?0:i<4?1:2;
+function showIntent(i){
+ const selected=data[i],group=el('lines');
+ el('heading').textContent="一条消息会走哪条路？";
+ el('readOrder').textContent="每行从左往右读，点击节点看断点和变量";
+ group.replaceChildren();
+ el("samples").innerHTML="<strong>切换样例</strong>";
+ data.slice(home).forEach((d,index)=>{
+    const pick=button("",()=>go(index+home,0),d.name);
+    pick.setAttribute("aria-pressed",i===index+home);
+    el("samples").append(pick);
+ });
+ el('input').textContent="“"+selected.msg+"”";
+ el('resultFlow').textContent=i===11?"规则命中 → 模板直答 → done":(i===17?"JSON 异常 → ":"预筛未命中 → ")+selected.sub+" → "+selected.out+(selected.sub==='qa'?" → PRECISE → RAG":"");
+ selected.groups.forEach((g,k)=>{
+   const lane=document.createElement('div');lane.className="lane";lane.dataset.idx=i;
+   lane.style.setProperty("--route",colors[k]);
+   const last=selected.groups[k+1]?.first??selected.steps.length;
+   const branch=button("branch",()=>go(i,g.first),"<i>"+(k+1)+"</i><span>"+g.name+"</span>");
+   const stops=document.createElement("div");stops.className="steps";
+   for(let n=g.first;n<last;n++){
+     const p=selected.steps[n],stop=button("stop",()=>go(i,n),"<i></i><span>"+p.label+"</span><small>L"+p.line+"</small>");
+     stop.dataset.step=n;
+     stop.setAttribute("aria-label","第"+(n+1)+"步 "+p.label+" "+p.path+":"+p.line);
+     stops.append(stop);
+   }
+   lane.append(branch,stops);group.append(lane);
+ });
+}
+function showMap(topics){
+ el("heading").textContent=topics?"从知识点追到源码":"选一个 Agent，跟完一次请求";
+ el("byAgent").setAttribute("aria-pressed",String(!topics));
+ el("byTopic").setAttribute("aria-pressed",String(topics));
+ el("root").innerHTML=topics?"知识点<small>Debug</small>":"EduAgent<small>LangGraph</small>";
+ const group=el("lines");group.replaceChildren();
+ data.forEach((d,i)=>{
+   if(i>=home||(i>=4)!==topics)return;
+   const lane=document.createElement("div");lane.className="lane";lane.style.setProperty("--route",colors[i]);lane.dataset.idx=i;
+   const branch=button("branch",()=>go(i,0),symbol(i)+"<span>"+d.name+"<small>"+d.sub+"</small></span>");
+   const stops=document.createElement("div");stops.className="steps";
+   d.steps.forEach((p,j)=>{
+      const b=button("stop",()=>go(i,j),"<i></i><span>"+p.label+"</span>");
+      b.setAttribute("aria-label",d.name+" 第"+(j+1)+"步 "+p.label);
+      stops.append(b);
+   });
+   lane.append(branch,stops);group.append(lane);
+ });
+ requestAnimationFrame(connect);
+}
+function connect(){
+ const svg=el("connectors");svg.replaceChildren();
+ if(el('root').offsetWidth===0)return;
+ const box=el('map').getBoundingClientRect(),a=el('root').getBoundingClientRect();
+ const x=a.right-box.left-1,y=a.top+a.height/2-box.top-1;
+ document.querySelectorAll(".branch").forEach(b=>{
+   const rect=b.getBoundingClientRect(),end=rect.left-box.left,cy=rect.top+rect.height/2-box.top-1;
+   const line=document.createElementNS("http://www.w3.org/2000/svg","path");
+   line.setAttribute("d","M "+x+" "+y+" C "+(x+26)+" "+y+" "+(end-26)+" "+cy+" "+end+" "+cy);
+   line.setAttribute("stroke",b.parentElement.style.getPropertyValue("--route"));line.setAttribute("stroke-width","1.7");
+   line.setAttribute("opacity",b.getAttribute("aria-pressed")==="true"?"1":".55");
+   line.setAttribute("fill","none");svg.append(line);
+ });
+}
+const cmd=()=>"EduAgentEnv/bin/python docs/learning/debug_eduagent.py "+route.id;
+const at=p=>p.path+":"+p.line;
+function show(i,j){
+ const changed=i!==r;
+ const isIntent=i>=home;
+ if(changed){
+   el("samples").hidden=el("hintline").hidden=el("browser").hidden=!isIntent;
+   el("browser").open=false;
+   el("map").classList.toggle("intent",isIntent);
+   if(isIntent)showIntent(i);
+   else if(r===-1||section(i)!==section(r)){
+      el("readOrder").textContent="点击步骤查看断点，沿同一行从左往右读";
+      showMap(i>=4);
+   }
+   ["byIntent","byAgent","byTopic"].forEach((id,n)=>el(id).setAttribute("aria-pressed",section(i)===n));
+ }
+ r=i;s=j;route=data[r];point=route.steps[s];
+ const stage=isIntent?route.groups.reduce((a,g,n)=>g.first<=s?n:a,0):i;
+ el("inspector").style.setProperty("--route",colors[stage]);
+ document.querySelectorAll(".lane").forEach((l,laneIndex)=>{
+   const active=isIntent?laneIndex===stage:Number(l.dataset.idx)===i;
+   l.classList.toggle("on",active);
+   l.querySelector(".branch").setAttribute("aria-pressed",active);
+   l.querySelectorAll(".stop").forEach((b,k)=>{
+     if(isIntent)k=Number(b.dataset.step);
+     b.setAttribute("aria-pressed",active && k===j);
+     b.classList.toggle("past",active&&k<j);
+   });
+ });
+ const fields={function:point.fn,topic:route.name,goal:route.goal,param:route.id,counter:(s+1)+" / "+route.steps.length,stepLabel:point.label,file:at(point),exp:point.watch,out:point.value,why:point.why,intro:route.intro,api:route.api,experiment:route.experiment,helpFile:at(point),helpArg:route.id,helpCmd:cmd(),allTitle:"查看「"+route.name+"」全部 "+route.steps.length+" 个断点"};
+ Object.keys(fields).forEach(id=>el(id).textContent=fields[id]);
+ el("helpStops").textContent=i===home?"第一次也可以只在 backend/api/v1/unified_chat.py 的 317、318、327、340 行停下，依次观察 req.message、pre_reply、decision 和 label。":"建议先设置本路线的前两个断点。";
+ el("prev").disabled=s===0;
+ el("next").textContent=s===route.steps.length-1?(isIntent?"继续学"+data[route.to].name+" →":r===3?"进入知识点 →":r===9?"回到起点":"下一条路线 →"):"下一步 →";
+ const pre=el("snippet");pre.replaceChildren();
+ point.code.forEach(([n,t])=>{
+   const span=document.createElement("span"),num=document.createElement("em");
+   if(n===point.line)span.className="here";
+   num.textContent=n;span.append(num,document.createTextNode(t));pre.append(span);
+ });
+ if(changed){
+   el("all").open=false;el("try").open=false;el("list").replaceChildren();
+   route.steps.forEach((p,k)=>{
+    const row=document.createElement("li"),b=button("",()=>{go(i,k);el("inspector").scrollIntoView({block:"start"})},"");
+    [String(k+1)+"　"+p.label,at(p),p.watch].forEach((t,index)=>{const tag=document.createElement(index?"code":"b");tag.textContent=t;b.append(tag)});
+    row.append(b);el("list").append(row);
+   });
+   const more=el("more");more.replaceChildren();
+   const picks=isIntent?[...new Set([route.to,10,11,4,5,6])].filter(k=>k!==i):[10,0,4,5,6].filter(k=>k!==i);
+   picks.forEach(k=>more.append(button("btn",()=>{go(k,0);window.scrollTo(0,0)},(k===10?"回到意图识别":k===11?"对照问候":"转到"+data[k].name)+" ↗")));
+ }
+ requestAnimationFrame(connect);
+}
+function go(i,j){
+ show(i,j);
+ const hash="#"+route.id+"/"+(j+1);
+ if(location.hash!==hash)location.hash=hash;
+}
+function openLink(){
+ const [key,num]=location.hash.slice(1).split("/");
+ const match=data.findIndex(x=>x.id===key),i=match<0?home:match;
+ const j=Number.isInteger(Number(num))&&num>0&&num<=data[i].steps.length?Number(num)-1:0;
+ if(i!==r||j!==s)show(i,j);
+}
+el("byIntent").onclick=()=>go(home,0);el("byAgent").onclick=()=>go(0,0);el("byTopic").onclick=()=>go(4,0);
+el("prev").onclick=()=>{if(s>0)go(r,s-1)};
+el("next").onclick=()=>{if(s+1<route.steps.length)go(r,s+1);else{go(r>=home?route.to:r+1,0);window.scrollTo(0,0)}};
+el("start").onclick=()=>el("help").showModal();el("close").onclick=()=>el("help").close();
+function copy(id,read){
+ const b=el(id),orig=b.textContent;
+ b.onclick=async()=>{
+   const value=read();
+   try {await navigator.clipboard.writeText(value);b.textContent="已复制";setTimeout(()=>b.textContent=orig,1250)}
+   catch {window.prompt("请复制下方内容",value)}
+ };
+}
+copy("argCopy",()=>route.id);copy("cmdCopy",cmd);copy("copy2",cmd);copy("fileCopy",()=>at(point));copy("watchCopy",()=>point.watch);
+window.addEventListener("hashchange",openLink);
+openLink();new ResizeObserver(connect).observe(el("map"));
+</script>
+</body>
+</html>
