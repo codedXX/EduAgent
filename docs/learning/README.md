@@ -1,8 +1,12 @@
 # EduAgent 源码阅读与断点练习
 
-[交互导图](eduagent.html) · [OPML 导图](eduagent.opml) · [调试入口](debug_eduagent.py) · 对应源码 `ffd5475`
+[打开 Studio 流程图与思维导图](eduagent_studio.html#intent_qa/1) · [调试入口](debug_eduagent.py) · [旧版页面](eduagent.html) · [旧版 OPML](eduagent.opml)
 
 **先读统一入口，再读一个 Agent，最后追一个知识点。** 用同一句“Redis 是什么？”贯穿意图识别、问答图、混合检索和回答返回。初次只要在一个文件里设四个断点，就可以看清是谁决定了下一步。
+
+在 PyCharm 里右键 `eduagent_studio.html`，选择 **Open In → Browser**。也可以直接用浏览器打开这个文件。先看实线，点节点查源码与 Watch，按 `V` 切换深度导图。页面底部可下载包含全部 33 条路线的 OPML。虚线箭头切换对照样例，切换后要在 PyCharm 同步修改 **Script parameters** 并重新 Debug。
+
+导图支持按文件和行号搜索，例如 `unified_chat.py:439`。按回车定位下一处，Shift + 回车返回上一处。详情里出现 **复制条件** 时，把条件填入 PyCharm 断点的 **Condition**。暂停后再把 **复制表达式** 的内容放入 Watches。
 
 ## 第一次 Debug
 
@@ -28,6 +32,22 @@ EduAgentEnv/bin/python docs/learning/debug_eduagent.py intent_resume
 
 **运行边界**　`intent_*` 在进程内用 HTTPX 的 ASGI 传输向 FastAPI 发 POST，执行真实请求校验、规则、路由、SSE 序列化及对应业务分支。用户身份、模型、数据库、Milvus 与百炼返回由本地替身提供。模拟路由答案是固定示例，不能用来衡量模型准确率。模拟传输收齐正文后才在客户端按行解析，因此不能用控制台输出时间判断真实流式延迟。练习不启动 Vue、真实服务器、数据库迁移或登录流程。
 
+## 跟完主线后，选一组对照实验
+
+| 想弄清的问题 | 按顺序运行的参数 | 重点看什么 |
+|---|---|---|
+| 问 Redis 为什么只收到助手介绍？ | [intent_rule](eduagent_studio.html#intent_rule) → [intent_misfire](eduagent_studio.html#intent_misfire) → [intent_qa](eduagent_studio.html#intent_qa) | 规则匹配了哪一段文字，模型有没有执行 |
+| 模型出错后为什么还能回答？ | [intent_error](eduagent_studio.html#intent_error) → [intent_invalid](eduagent_studio.html#intent_invalid) → [intent_timeout](eduagent_studio.html#intent_timeout) | 区分截断 JSON、未知标签和模拟超时，核对兜底理由 |
+| 0.75 和 0.74 差在哪？ | [rag](eduagent_studio.html#rag) → [low](eduagent_studio.html#low) → [web](eduagent_studio.html#web) | 在 [qa/graph.py 第 44 行](../../backend/agents/qa/graph.py#L44) 预测 high、low_direct 和 low_web。两个低分路径都登记待补充问题 |
+| 问候也能联网吗？ | [general](eduagent_studio.html#general) → [general_web](eduagent_studio.html#general_web) | 两者都跳过知识库检索。搜索后 [qa/graph.py 第 57 行](../../backend/agents/qa/graph.py#L57) 决定回到哪个生成节点 |
+| 如何取回讲义？ | [hybrid](eduagent_studio.html#hybrid) → [hyde](eduagent_studio.html#hyde) → [multi_query](eduagent_studio.html#multi_query) | 对比原问题、假设文档和三个子查询，检查过滤条件与去重 |
+| 没找到资料和精排失败有什么区别？ | [empty](eduagent_studio.html#empty) → [rerank_error](eduagent_studio.html#rerank_error) | 空召回会走低分直答。越界分数 1.2 触发预期的 HTTP 500，练习脚本捕获并核验 |
+| 同一句追问能看到哪些历史？ | [short](eduagent_studio.html#short) → [memory_compare](eduagent_studio.html#memory_compare) → [memory](eduagent_studio.html#memory) | 同会话和新会话的模型输入分别有 4 条、2 条，另查顶层 confidence 是否残留 |
+| 何时才会写摘要？ | [long](eduagent_studio.html#long) → [summary_update](eduagent_studio.html#summary_update) | 判断时有 19 或 39 条，合并后有 20 或 40 条。脚本手动重算后再检查模拟写库和隔离 |
+| 简历或面试失败后还剩什么？ | [pipeline](eduagent_studio.html#pipeline) → [pipeline_failure](eduagent_studio.html#pipeline_failure) | 检查每步的 success，区分全部失败和部分成功 |
+
+这里的联网、模型和数据库使用本地替身。真实服务的请求入口、断点与运行注意事项见 Studio 顶部的 **真实联调**。
+
 ## 01 · 意图识别
 
 ### 先分清两个入口
@@ -39,14 +59,17 @@ EduAgentEnv/bin/python docs/learning/debug_eduagent.py intent_resume
 
 | 输入 | 脚本参数 | 分支 | 页面结果 | 路由后的关键断点 |
 |---|---|---|---|---|
-| Redis 是什么？ | [`intent_qa`](eduagent.html#intent_qa) | qa | 执行 QA 图 | [408](../../backend/api/v1/unified_chat.py#L408) |
-| 你好！ | [`intent_rule`](eduagent.html#intent_rule) | 规则命中 | 直接回复模板 | [319](../../backend/api/v1/unified_chat.py#L319) |
-| 帮我看看简历 | [`intent_resume`](eduagent.html#intent_resume) | resume | 引导上传 PDF | [347](../../backend/api/v1/unified_chat.py#L347) |
-| 帮我批改试卷 | [`intent_exam`](eduagent.html#intent_exam) | exam | 引导上传答卷 | [347](../../backend/api/v1/unified_chat.py#L347) |
-| 我要模拟面试 | [`intent_interview`](eduagent.html#intent_interview) | interview | 引导选择岗位 | [347](../../backend/api/v1/unified_chat.py#L347) |
-| 先改简历，再练面试 | [`intent_plan`](eduagent.html#intent_plan) | multi_agent | 展示两步计划 | [356](../../backend/api/v1/unified_chat.py#L356) |
-| 帮我弄一下 | [`intent_clarify`](eduagent.html#intent_clarify) | clarify | 追问具体需求 | [385](../../backend/api/v1/unified_chat.py#L385) |
-| Redis 是什么？（模拟截断 JSON） | [`intent_error`](eduagent.html#intent_error) | 解析失败 → qa | 降级到 QA | [273](../../backend/api/v1/unified_chat.py#L273) |
+| Redis 是什么？ | [`intent_qa`](eduagent_studio.html#intent_qa) | qa | 执行 QA 图 | [408](../../backend/api/v1/unified_chat.py#L408) |
+| 你好！ | [`intent_rule`](eduagent_studio.html#intent_rule) | 规则命中 | 直接回复模板 | [319](../../backend/api/v1/unified_chat.py#L319) |
+| 介绍一下 Redis 等三句 | [`intent_misfire`](eduagent_studio.html#intent_misfire) | 正则误拦截 | 返回身份或功能模板 | [188](../../backend/api/v1/unified_chat.py#L188)、[192](../../backend/api/v1/unified_chat.py#L192) |
+| 帮我看看简历 | [`intent_resume`](eduagent_studio.html#intent_resume) | resume | 引导上传 PDF | [347](../../backend/api/v1/unified_chat.py#L347) |
+| 帮我批改试卷 | [`intent_exam`](eduagent_studio.html#intent_exam) | exam | 引导上传答卷 | [347](../../backend/api/v1/unified_chat.py#L347) |
+| 我要模拟面试 | [`intent_interview`](eduagent_studio.html#intent_interview) | interview | 引导选择岗位 | [347](../../backend/api/v1/unified_chat.py#L347) |
+| 先改简历，再练面试 | [`intent_plan`](eduagent_studio.html#intent_plan) | multi_agent | 展示两步计划 | [356](../../backend/api/v1/unified_chat.py#L356) |
+| 帮我弄一下 | [`intent_clarify`](eduagent_studio.html#intent_clarify) | clarify | 追问具体需求 | [385](../../backend/api/v1/unified_chat.py#L385) |
+| Redis 是什么？（模拟截断 JSON） | [`intent_error`](eduagent_studio.html#intent_error) | 解析失败 → qa | 降级到 QA | [273](../../backend/api/v1/unified_chat.py#L273) |
+| Redis 是什么？（模拟未知标签） | [`intent_invalid`](eduagent_studio.html#intent_invalid) | 未知标签 → qa | 保留原路由理由 | [268](../../backend/api/v1/unified_chat.py#L268) |
+| Redis 是什么？（模拟超时） | [`intent_timeout`](eduagent_studio.html#intent_timeout) | 调用异常 → qa | 降级到 QA | [273](../../backend/api/v1/unified_chat.py#L273) |
 
 **两个容易误读的字段**
 
@@ -85,7 +108,9 @@ EduAgentEnv/bin/python docs/learning/debug_eduagent.py intent_resume
 |---|---|---|
 | [unified_chat.py:340](../../backend/api/v1/unified_chat.py#L340) | `label` | **qa → 执行 QA 图**　本次会进入 _stream_qa_agent。它直接运行缓存的 QA 图，绕过普通问答接口 qa.py:70 和 Orchestrator.handle。 |
 | [orchestrator.py:101](../../backend/core/orchestrator.py#L101) | `agent_type.value, len(self._agent_graphs)` | **新进程里为 ('qa', 0)**　从 unified_chat.py:408 进入编排器的 _get_agent_graph。首次在第 104 行编译 QA 图，以后命中缓存便复用。 |
-| [unified_chat.py:427](../../backend/api/v1/unified_chat.py#L427) | `config['configurable']['thread_id'], initial_state['course_id']` | **('student_student1_session_intent_qa', None)**　thread_id 将学生与会话绑定。此处 PRECISE 只是占位，课程范围为空。循环会重复暂停，第一次看完即可关闭此断点。 |
+| [qa/graph.py:130](../../backend/agents/qa/graph.py#L130) | `list(builder.nodes.keys())` | 首次编译图时能看到 10 个节点，随后绑定检查点。 |
+| [unified_chat.py:427](../../backend/api/v1/unified_chat.py#L427) | `config['configurable']['thread_id'], initial_state['course_id']` | **('student_student1_session_intent_qa', None)**　检索范围为当前租户内的所有课程。可设条件 `'event' not in locals()` 跳过后续循环。 |
+| [qa/nodes.py:265](../../backend/agents/qa/nodes.py#L265) | `thread_id, existing_summary, auto_web` | 首次没有摘要，自动联网标志为 False。 |
 | [qa/nodes.py:280](../../backend/agents/qa/nodes.py#L280) | `original_query` | **Redis 是什么？**　这一步已在 QA 内部。问题没有命中闲聊或“课程、作业”等专业关键词，交给 _determine_rag_strategy 选择查询方式。 |
 | [qa/nodes.py:191](../../backend/agents/qa/nodes.py#L191) | `label` | **PRECISE**　第二次取 intent 模型读取的是检索策略。GENERAL 表示通用回答，PRECISE 直接检索，VAGUE 先生成假设文档，BROAD 先拆成多个查询。 |
 | [qa/graph.py:30](../../backend/agents/qa/graph.py#L30) | `qt` | **PRECISE → retrieve**　看同一文件第 85–94 行的映射。外层 label=qa 选择业务，内层 qt=PRECISE 决定业务内下一节点。 |
@@ -97,8 +122,12 @@ EduAgentEnv/bin/python docs/learning/debug_eduagent.py intent_resume
 | [knowledge_base.py:222](../../backend/core/knowledge_base.py#L222) | `len(query_embedding), len(query_sparse), filters` | **1024 维、3 项关键词，仅过滤租户 lab**　两路是稠密语义和稀疏关键词。当前请求没有 course_id。项目把 0.7 和 0.3 交给 Milvus，练习直接提供模拟融合候选。 |
 | [reranker.py:48](../../backend/core/reranker.py#L48) | `ranked[0].original_index, confidence` | **(1, 0.92)**　原来排第二的“缓存讲义”经过精排升到首位。真实排序代码使用模拟分数。工作线程到这里停住后继续即可回到图。 |
 | [qa/graph.py:44](../../backend/agents/qa/graph.py#L44) | `state['is_high_confidence'], state['confidence']` | **(True, 0.92)**　QA 节点根据 0.92 ≥ 0.75 选择 generate_rag。用于决策的分数来自精排，路由卡展示的 0.85 不参与。 |
-| [unified_chat.py:439](../../backend/api/v1/unified_chat.py#L439) | `node, chunk.content` | **首次为 ('generate_rag', 'R')**　流式事件只透传生成节点的文本。第 433 行还会发送 progress。观察前两个字后取消本行断点，避免每个字都停。 |
+| [qa/nodes.py:505](../../backend/agents/qa/nodes.py#L505) | `len(messages), len(windowed), len(llm_messages), summary, sources` | 首轮依次为 1、0、2、None 和三条来源。展开 rag_prompt，核对讲义与问题。 |
+| [unified_chat.py:439](../../backend/api/v1/unified_chat.py#L439) | `node, chunk.content` | **首次为 ('generate_rag', 'R')**　离线可设条件 `chunk.content == 'R'` 只看第一个字符。真实模型分块可能不同，联调时请去掉此条件。 |
+| [qa/nodes.py:524](../../backend/agents/qa/nodes.py#L524) | `len(messages)` | 首次为 1。此处尚未合并 AI 回复。 |
+| [qa/nodes.py:773](../../backend/agents/qa/nodes.py#L773) | `len(state['messages']), state.get('should_summarize')` | (2, False) · 回复已合并，标志沿用生成时的值。 |
 | [unified_chat.py:458](../../backend/api/v1/unified_chat.py#L458) | `answer_mode, confidence, sources` | **rag · 0.92 · 缓存讲义、Redis 入门、数据库概论**　从生成节点结束事件收集元数据，发送 meta。回到第 393 行发送 done，客户端再读取完整事件流。 |
+| [unified_chat.py:393](../../backend/api/v1/unified_chat.py#L393) | `label` | qa · 统一入口发出 done 结束事件。 |
 | [intent_lab.py:72](../../docs/learning/intent_lab.py#L72) | `route_model.call_count, roles, milvus.hybrid_search.call_count` | **(1, ['intent', 'qa'], 1)**　分别是外层取模型次数、QA 内部取模型顺序、混合检索次数。控制台合并连续同类事件后应看到 routing_decision → progress → token → meta → done。 |
 
 在 [统一路由提示词](../../backend/api/v1/unified_chat.py#L198) 里可选的是 qa、exam、resume、interview、multi_agent 和 clarify。进入 [QA 内部分类](../../backend/agents/qa/nodes.py#L191) 后，可选的变成 GENERAL、PRECISE、VAGUE 和 BROAD。这两次调用虽然都取 intent 模型，解决的问题不同。
@@ -107,8 +136,8 @@ EduAgentEnv/bin/python docs/learning/debug_eduagent.py intent_resume
 
 | 对照实验 | 观察方法 |
 |---|---|
-| 未知标签与异常 JSON | 在 `intent_qa` 的第 266 行暂停，调试控制台执行 `label = 'unknown'`，继续到 268。再跑 `intent_error`，此时第 262 行解析失败，跳到 273。两条路最终都选 QA，但 reason 不同。 |
-| 同样的问候 | `intent_rule` 直接推送 token、done。另跑 `general`，它从问答接口进入问答图，在 QA 内部判为 GENERAL。 |
+| 未知标签、异常 JSON 与超时 | 跑 `intent_invalid`，在第 266 行看 `label`。程序会在 268 行把未知标签改为 qa，继续到 277 行看 `label, reason`。`intent_error` 在 262 行解析失败，`intent_timeout` 跳过 262 行。后两者都在 273 行看 `type(e).__name__`。 |
+| 两种问候 | `intent_rule` 输入“你好！”，统一入口去掉尾部标点后直接推送 token、done。`general` 输入“你好”，在 QA 内部判为 GENERAL。问答专页的规则不去尾部标点。 |
 | 有卡片却没有评分 | `intent_resume`、`intent_exam`、`intent_interview` 只给页面入口。后续分别换成 `resume_full`、`exam_full`、`interview_full` 练习真正的业务图。 |
 | 计划和真正的执行 | `intent_plan` 返回两步计划。换成 `pipeline` 才会命中 [orchestrator.py:280](../../backend/core/orchestrator.py#L280) 的分数门槛。 |
 | 为什么进度重复出现 | 在 [unified_chat.py:433](../../backend/api/v1/unified_chat.py#L433) 看 `event['name'], node`。节点与路由函数有时共享同一个节点名。 |
@@ -118,9 +147,13 @@ EduAgentEnv/bin/python docs/learning/debug_eduagent.py intent_resume
 这里只列联调时的断点。前面的离线练习不用启动页面。联调时请使用测试账号和测试数据，真实请求可能写库和产生模型费用。
 
 1. 在浏览器开发者工具 Sources 中打开 [UnifiedChatView.vue](../../frontend/src/views/UnifiedChatView.vue#L220)。第 222 行看 `text`。在 Network 检查请求体的 `message` 和 `session_id`。
-2. URL 来自 [main.py:79](../../backend/main.py#L79)、[api/router.py:11](../../backend/api/router.py#L11) 和 [unified_chat.py:294](../../backend/api/v1/unified_chat.py#L294)。若 401，先查登录状态和 [get_current_user](../../backend/dependencies.py#L55)。不要把令牌贴进笔记。
-3. 回到前端 [281 行](../../frontend/src/views/UnifiedChatView.vue#L281)，条件可填 `['routing_decision','guidance','pipeline_plan','meta','error'].includes(evt.type)`。第 290 行显示路由，第 298 行追加文本，第 317 行记录来源，第 331 行在流结束后固化消息。
-4. 简历、考试和面试在 [引导按钮](../../frontend/src/views/UnifiedChatView.vue#L47) 触发页面跳转。计划卡在 [PipelinePlanCard.vue:43](../../frontend/src/components/chat/PipelinePlanCard.vue#L43) 分别跳转。澄清没有跳转按钮。
+2. URL 来自 [main.py:79](../../backend/main.py#L79)、[api/router.py:11](../../backend/api/router.py#L11) 和 [unified_chat.py:294](../../backend/api/v1/unified_chat.py#L294)。若 401，先查登录状态和 [get_current_user](../../backend/dependencies.py#L56)。不要把令牌贴进笔记。
+3. 回到前端 [281 行](../../frontend/src/views/UnifiedChatView.vue#L281)，条件可填 `['routing_decision','guidance','pipeline_plan','meta','error','done'].includes(evt.type)`。第 290 行显示路由，第 298 行追加文本，第 317–319 行记录回答模式、分数和来源，第 331 行在连接结束后决定保存哪类消息。
+4. 简历、考试和面试在 [引导按钮](../../frontend/src/views/UnifiedChatView.vue#L53) 触发页面跳转。计划卡在 [PipelinePlanCard.vue:43](../../frontend/src/components/chat/PipelinePlanCard.vue#L43) 分别跳转。澄清没有跳转按钮。
+
+**收到 done 就算成功吗？** 统一聊天中，QA 执行异常会先发送 [error](../../backend/api/v1/unified_chat.py#L453)，外层仍会发送 [done](../../backend/api/v1/unified_chat.py#L393)。专页流式接口则会在 [error 后直接返回](../../backend/api/v1/qa.py#L169)。当前 [统一聊天](../../frontend/src/views/UnifiedChatView.vue#L322) 和 [问答专页](../../frontend/src/views/qa/QAChatView.vue#L285) 都会在解析事件的同一段代码中捕获错误。若页面没提示，打开 Network 检查完整事件流，尤其注意 HTTP 200 之后出现的 error。
+
+**第二次提问为什么仍可能联网？** 在统一聊天的同一个会话里，先发“今天天气怎么样，可以联网搜索”，再发“讲个笑话”。确认两轮都进入 QA，再在 [qa/nodes.py:265](../../backend/agents/qa/nodes.py#L265) 对比 `auto_web` 与 `state.get('enable_web_search')`。若第二轮分别为 False 和 True，说明开关沿用了上一轮的值。[统一入口](../../backend/api/v1/unified_chat.py#L411) 没有像 [问答专页](../../backend/api/v1/qa.py#L103) 那样每轮重设联网开关和搜索结果。
 
 | 页面 | 用户下一步 | 对应后端入口 |
 |---|---|---|
@@ -132,9 +165,9 @@ EduAgentEnv/bin/python docs/learning/debug_eduagent.py intent_resume
 
 ## 02 · 四个 Agent
 
-[智能问答](eduagent.html#rag) → [简历审查](eduagent.html#resume_full) → [试卷批改](eduagent.html#exam_full) → [模拟面试](eduagent.html#interview_full)
+[智能问答](eduagent_studio.html#rag) → [简历审查](eduagent_studio.html#resume_full) → [试卷批改](eduagent_studio.html#exam_full) → [模拟面试](eduagent_studio.html#interview_full)
 
-### [智能问答](eduagent.html#rag)　`rag`
+### [智能问答](eduagent_studio.html#rag)　`rag`
 
 **“课程里的 Redis 是什么？”如何变成有来源的回答？**
 
@@ -153,7 +186,7 @@ EduAgentEnv/bin/python docs/learning/debug_eduagent.py intent_resume
 
 **对照实验**　换成 general 问“你好”，第 2 步会得到 GENERAL，随后就跳过检索。
 
-### [简历审查](eduagent.html#resume_full)　`resume_full`
+### [简历审查](eduagent_studio.html#resume_full)　`resume_full`
 
 **一页简历如何得到 83 分？**
 
@@ -165,20 +198,20 @@ EduAgentEnv/bin/python docs/learning/debug_eduagent.py intent_resume
 |---|---|---|---|
 | 1 · 读取简历 | [resume/nodes.py:100](../../backend/agents/resume/nodes.py#L100) | `page_count, raw_text[:30]` | 1 页，文本含简历内容 |
 | 2 · 抽取字段 | [resume/nodes.py:184](../../backend/agents/resume/nodes.py#L184) | `raw_dict['name'], raw_dict['skills_list']` | 小林 · Redis、FastAPI |
-| 3 · 六维评分 | [resume/nodes.py:244](../../backend/agents/resume/nodes.py#L244) | `[d['score'] for d in dimension_scores]` | [90, 80, 80, 80, 80, 80] |
+| 3 · 六维评分 | [resume/nodes.py:245](../../backend/agents/resume/nodes.py#L245) | `[d['score'] for d in dimension_scores], round(weighted_score, 2)` | ([90, 80, 80, 80, 80, 80], 83.0) |
 | 4 · 加权汇总 | [resume/nodes.py:247](../../backend/agents/resume/nodes.py#L247) | `round(weighted_score, 2)` | 83.0 |
 | 5 · 生成建议 | [resume/nodes.py:352](../../backend/agents/resume/nodes.py#L352) | `weighted_score, high_issues_text` | 总分 83，示例没有高优先级问题 |
 | 6 · 保存报告 | [resume/nodes.py:394](../../backend/agents/resume/nodes.py#L394) | `structured_output['review_id'], structured_output['weighted_score']` | ('r1', 83.0) |
 
 **对照实验**　先算 90 × 0.30 + 80 × 0.70，再核对总分。开启第 243 行的断点可看见六个任务如何同时启动。
 
-### [试卷批改](eduagent.html#exam_full)　`exam_full`
+### [试卷批改](eduagent_studio.html#exam_full)　`exam_full`
 
 **教师把简答题从 5 分改到 8 分，系统如何恢复并发布？**
 
 用三道模拟题运行 9 个节点。文件、题库、模型和发布写库均模拟，暂停、恢复、改分逻辑由项目代码执行。
 
-源码入口　backend/api/v1/exam.py:191 提交 · :476 教师恢复
+网页提交从 [exam.py 第 191 行](../../backend/api/v1/exam.py#L191) 启动图，在这里记录 `submission_id` 和 `config['configurable']['thread_id']`。教师确认走 `POST /api/v1/exam/submissions/{submission_id}/confirm`，在 [第 476 行](../../backend/api/v1/exam.py#L476) 核对同一个 `thread_id` 并恢复图。再次到 836 行后，继续到 [838 行](../../backend/agents/exam/nodes.py#L838) 才能看 `teacher_decision`。离线脚本在同一进程模拟确认。
 
 | 关键步骤 | 断点 | Watches 表达式 | 预期 |
 |---|---|---|---|
@@ -189,15 +222,15 @@ EduAgentEnv/bin/python docs/learning/debug_eduagent.py intent_resume
 | 5 · 恢复改分 | [agents_lab.py:134](../../docs/learning/agents_lab.py#L134) | `decision['modifications'][0], config` | q2 → 8 分 · thread_id 为 lab-exam |
 | 6 · 发布结果 | [exam/nodes.py:989](../../backend/agents/exam/nodes.py#L989) | `total_final, full_score` | (23, 25) |
 
-**对照实验**　在第 4 步停下后按 Resume。图会回到调用方，执行 Command 后再停一次。这是两种不同的暂停。
+**对照实验**　在第 4 步停下后按 Resume。图会回到调用方，执行 Command 后再停一次。继续到 [第 890 行](../../backend/agents/exam/nodes.py#L890)，`all_results[idx]['final_score']` 仍为 5，Step Over 后才变为 8。三轨批改的断点可能交错命中。
 
-### [模拟面试](eduagent.html#interview_full)　`interview_full`
+### [模拟面试](eduagent_studio.html#interview_full)　`interview_full`
 
 **四轮输入里，面试官何时追问、何时出报告？**
 
 固定输入为“开始”→“我用过 Redis。”→回答缓存的作用→“结束面试”。真实图跨轮运行。题目、模型、数据库与摘要服务均为替身。
 
-源码入口　backend/api/v1/interview.py:98 开场 · :152 后续回答
+离线从 [agents_lab.py 第 170 行](agents_lab.py#L170) 调图。网页在 [interview.py 第 98 行](../../backend/api/v1/interview.py#L98) 开场，后续由 [interview.ts 第 115 行](../../frontend/src/api/interview.ts#L115) 请求 `POST /api/v1/interview/sessions/{session_id}/chat/stream`。在 [后端流式入口](../../backend/api/v1/interview.py#L288) 第 294 行看 `evt, node`，第 297 行看非空的 `chunk.content`，第 327 行看 `done_payload`。回到 [interview.ts 第 101 行](../../frontend/src/api/interview.ts#L101) 查看 `payload`。若只在关闭连接时收到全部文字，核对 [分帧逻辑](../../frontend/src/api/interview.ts#L139) 要求的两个 LF 与服务端默认的两组 CRLF。
 
 | 关键步骤 | 断点 | Watches 表达式 | 预期 |
 |---|---|---|---|
@@ -212,7 +245,7 @@ EduAgentEnv/bin/python docs/learning/debug_eduagent.py intent_resume
 
 ## 03 · 核心知识点
 
-[混合检索](eduagent.html#hybrid) · [短期记忆](eduagent.html#short) · [长期记忆](eduagent.html#long) · [知识入库](eduagent.html#index) · [流式输出](eduagent.html#stream) · [多步编排](eduagent.html#pipeline)
+[混合检索](eduagent_studio.html#hybrid) · [短期记忆](eduagent_studio.html#short) · [长期记忆](eduagent_studio.html#long) · [知识入库](eduagent_studio.html#index) · [流式输出](eduagent_studio.html#stream) · [多步编排](eduagent_studio.html#pipeline)
 
 **三种数据怎么区分**
 
@@ -222,11 +255,11 @@ EduAgentEnv/bin/python docs/learning/debug_eduagent.py intent_resume
 | 逐条对话 | 进程内的 MemorySaver | 按 thread_id 隔离。模型只收到一个窗口，检查点可以保留更多消息 |
 | 会话摘要 | PostgreSQL 的 qa_sessions.summary | 同一 thread_id 可回读摘要。实际自动触发存在时序问题，练习后半段为手动对照 |
 
-### [混合检索](eduagent.html#hybrid)　`hybrid`
+### [混合检索](eduagent_studio.html#hybrid)　`hybrid`
 
 **同一问题怎样找到讲义，又为什么会改变排序？**
 
-运行 hybrid，输入与 QA 练习一致。真实代码组装两路请求并处理精排。向量、Milvus 返回的融合候选和模型分数均为预设值，未执行服务端检索。
+运行 hybrid，输入与 QA 练习一致。真实代码组装两路请求并处理精排。先构造稠密向量，再计算稀疏向量，最后把两路请求交给 Milvus。稠密向量、融合候选和模型分数均为预设值，稀疏向量由本地代码计算。要验证权重对排名的影响，需要联调真实集合。
 
 源码入口　backend/agents/qa/nodes.py:423 → backend/core/reranker.py:29
 
@@ -250,7 +283,7 @@ EduAgentEnv/bin/python docs/learning/debug_eduagent.py intent_resume
 
 **对照实验**　在 dashscope.py:74 首次停下时，在调试控制台执行 scores[1] = 0.74，再取消该断点继续。首分低于 0.75，结果会变成 llm_direct。
 
-### [短期记忆](eduagent.html#short)　`short`
+### [短期记忆](eduagent_studio.html#short)　`short`
 
 **重建图后怎样记得上一句？模型能看见多少条？**
 
@@ -276,7 +309,7 @@ EduAgentEnv/bin/python docs/learning/debug_eduagent.py intent_resume
 
 **对照实验**　先跟 A、A、B 看会话隔离，再将 nodes.py:497 的断点条件设为 len(messages) > 20。比较 C 的完整历史和送给模型的窗口。
 
-### [长期记忆](eduagent.html#long)　`long`
+### [长期记忆](eduagent_studio.html#long)　`long`
 
 **第 10 轮为什么没有自动写摘要？重启后能读回什么？**
 
@@ -292,7 +325,7 @@ EduAgentEnv/bin/python docs/learning/debug_eduagent.py intent_resume
 | 4 · 压缩摘要 | [core/memory.py:169](../../backend/core/memory.py#L169) | `len(messages), existing_summary, prompt_text[:35]` | 20 条，首次没有旧摘要 |
 | 5 · 模拟写库 | [qa/nodes.py:789](../../backend/agents/qa/nodes.py#L789) | `thread_id, summary` | student_s1_session_A · Redis 缓存失效摘要 |
 | 6 · 回读摘要 | [qa/nodes.py:255](../../backend/agents/qa/nodes.py#L255) | `row, thread_id` | 条件 row is not None 时，会话 A 读回一条摘要 |
-| 7 · 注入提示词 | [qa/nodes.py:79](../../backend/agents/qa/nodes.py#L79) | `summary` | 学员想弄清 Redis 缓存失效条件。 |
+| 7 · 注入提示词 | [qa/nodes.py:80](../../backend/agents/qa/nodes.py#L80) | `summary, content[-80:]` | 设条件 `summary is not None`，确认系统消息末尾含摘要。 |
 
 1. **统计消息**　在 QA nodes.py:524 生成回复时，9 轮历史加当前问题只有 19 条。条件要求消息数是 20 的整数倍，19 % 20 不等于 0。
 2. **漏掉触发**　回复已经合入，但上一步的标志仍为 False，连同该 if 下的写库逻辑一起跳过。到 memory_lab.py:53 看 summaries 为 {}。
@@ -304,13 +337,13 @@ EduAgentEnv/bin/python docs/learning/debug_eduagent.py intent_resume
 
 **对照实验**　第 1、2 步是当前 QA 行为。第 3 步起由教学脚本主动补做。换到 B 读不到 A 的摘要，当前设计没有跨会话自动共享画像。
 
-### [知识入库](eduagent.html#index)　`index`
+### [知识入库](eduagent_studio.html#index)　`index`
 
 **检索前，每个讲义片段的两种向量从哪里来？**
 
 用一份内存里的 Markdown 讲义演示分块与待写入字段。稠密向量为固定数据，关键词向量由源码计算，最终 upsert 被替换。
 
-源码入口　scripts/build_knowledge_base.py:140 → backend/core/knowledge_base.py:137
+断点顺序　scripts/build_knowledge_base.py:149 → backend/core/knowledge_base.py:137
 
 | 关键步骤 | 断点 | Watches 表达式 | 预期 |
 |---|---|---|---|
@@ -322,7 +355,7 @@ EduAgentEnv/bin/python docs/learning/debug_eduagent.py intent_resume
 
 **对照实验**　把这里的 document 与混合检索里的 query 对照起来。两个离线案例各自独立，hybrid 不会查询本次准备的临时数据。
 
-### [流式输出](eduagent.html#stream)　`stream`
+### [流式输出](eduagent_studio.html#stream)　`stream`
 
 **从图事件到页面文字，每个字怎样发出去？**
 
@@ -340,7 +373,7 @@ EduAgentEnv/bin/python docs/learning/debug_eduagent.py intent_resume
 
 **对照实验**　统一聊天页走 /api/v1/chat/stream，问答页走 /api/v1/qa/chat/stream。后者才会进入这组断点。
 
-### [多步编排](eduagent.html#pipeline)　`pipeline`
+### [多步编排](eduagent_studio.html#pipeline)　`pipeline`
 
 **简历多少分才会继续进入面试？**
 
@@ -406,7 +439,7 @@ EduAgentEnv/bin/python docs/learning/debug_eduagent.py intent_resume
 
 ### 为什么同一句“你好”返回了两个分数？　`memory`
 
-在 [qa.py:78](../../backend/api/v1/qa.py#L78) 加条件 `req.message == "你好"`。把下面三个表达式加入 Watches，比较两次命中。
+在 [qa.py:78](../../backend/api/v1/qa.py#L78) 加条件 `req.message == "你好"`。把下面三个表达式加入 Watches，按 `req.session_id` 区分两次问候。多行调用可能在同一请求内重复命中。
 
 | 表达式 | 先问过课程的会话 | 新会话 |
 |---|---|---|
@@ -433,14 +466,16 @@ EduAgentEnv/bin/python docs/learning/debug_eduagent.py intent_resume
 
 在 [interview/nodes.py:306](../../backend/agents/interview/nodes.py#L306) 观察 `is_forced_end`，在 [327 行](../../backend/agents/interview/nodes.py#L327) 观察 `stage_turns`、`should_advance`。回到 [测试脚本第 29 行](../../backend/agents/interview/manual_tests/itv_07_05_check_stage.py#L29) 看 `result`。
 
-技术基础阶段的两个样例分别是 3 轮时返回 `{}`（保持原状态）和 6 轮且问满 8 题时进入 `project`。学生主动说“结束面试”会提前进入 `finished`，跳过 327 行。练习只执行阶段判断，完整图如何生成报告见 [interview/graph.py](../../backend/agents/interview/graph.py#L23)。
+技术基础阶段的两个样例分别是 3 轮时返回 `{}`（保持原状态）和 6 轮且问满 8 题时进入 `project`。学生主动说“结束面试”会提前进入 `finished`，跳过 327 行。练习只执行阶段判断，完整图如何生成报告见 [interview/graph.py](../../backend/agents/interview/graph.py#L24)。
 
 ### 简历多少分才进入模拟面试？　`pipeline`
 
-在 [orchestrator.py:148](../../backend/core/orchestrator.py#L148) 看 `request.pipeline_mode`。在 [280 行](../../backend/core/orchestrator.py#L280) 比较两次 `score`。59 分只产生 `step_1`，60 分会第二次到达 [253 行](../../backend/core/orchestrator.py#L253)，此时 `step_request.context["resume_review_id"]` 是 `r1`。练习模拟每个 Agent 的返回值，执行真实编排逻辑。
+在 [orchestrator.py:148](../../backend/core/orchestrator.py#L148) 看 `request.pipeline_mode`。在 [280 行](../../backend/core/orchestrator.py#L280) 比较两次 `score`。整个练习会命中 [253 行](../../backend/core/orchestrator.py#L253) 三次，依次是 59 分样例的简历、60 分样例的简历、60 分样例的面试。观察 `step_request.context.get("resume_review_id")`，三次依次为 `None`、`None`、`"r1"`。练习模拟每个 Agent 的返回值，执行真实编排逻辑。
 
 注意 [统一聊天的 multi_agent 分支](../../backend/api/v1/unified_chat.py#L355) 只返回计划。要观察上面的分数判断，请从 `pipeline` 练习进入。
 
 ## 断点没停时
 
 先核对脚本参数和路径，再看前一个分支条件。灰色断点可移到下一条可执行语句。如果练习能停、页面却停不住，先在浏览器 Network 核对实际请求 URL。真机联调可在 PyCharm 用模块 `uvicorn`，参数 `backend.main:app --host 127.0.0.1 --port 8000`，调试时去掉 `--reload`，避免跟错子进程。真实服务依赖见 [项目说明](../../README.md)，启动会尝试迁移数据库，真实请求可能写库和产生模型费用。
+
+更新源码或练习后，在项目根目录运行 `EduAgentEnv/bin/python -m pytest -q tests/test_learning_studio.py`，核对脚本参数、流程节点、步骤编号、源码片段及表达式语法。该检查不执行 Watch，修改分支后还应重跑对应练习。

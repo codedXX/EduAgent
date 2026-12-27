@@ -72,8 +72,8 @@ async def run_qa(case):
         session.return_value.__aenter__.return_value = db
         request = ChatRequest(
             session_id=case,
-            message="你好" if case == "general" else question,
-            enable_web_search=case == "web",
+            message="你好" if case in ("general", "general_web") else question,
+            enable_web_search=case in ("web", "general_web"),
         )
         if case == "stream":
             response = await chat_stream(request, user)
@@ -86,6 +86,10 @@ async def run_qa(case):
 
         result = await chat(request, user)
         print("本轮结果", result.answer_mode, result.confidence, result.sources)
+        expected = {"rag": "rag", "low": "llm_direct", "web": "web_augmented",
+                    "general": "general", "general_web": "web_augmented"}
+        if case in expected:
+            assert result.answer_mode == expected[case], (case, result.answer_mode)
         if case == "memory":
             # 只改变会话 ID。在 qa.py 的返回处比较两次问候的 result。
             for session_id in ("memory", "fresh"):
@@ -94,12 +98,27 @@ async def run_qa(case):
                 print(session_id, reply.answer_mode, reply.confidence)
 
 
-async def run_pipeline():
+async def run_pipeline(failure=False):
     """只模拟两个 Agent 的返回值，让编排器自己判断是否执行第二步。"""
     from backend.core.orchestrator import AgentRequest, AgentResponse, AgentType, Orchestrator
 
     request = AgentRequest(student_id="student1", session_id="lab", agent_type=AgentType.RESUME,
                            user_message="求职准备", pipeline_mode=True)
+    if failure:
+        # 第一次让简历步骤失败，第二次让面试步骤失败，观察保留的成果。
+        for first_ok in (False, True):
+            first = AgentResponse(success=first_ok, agent_type=AgentType.RESUME,
+                                  structured={"weighted_score": 80, "review_id": "r1"} if first_ok else None,
+                                  error_msg=None if first_ok else "模拟简历审查失败")
+            second = AgentResponse(success=False, agent_type=AgentType.INTERVIEW, error_msg="模拟面试失败")
+            orchestrator = Orchestrator()
+            with patch.object(orchestrator, "_run_single_agent", side_effect=[first, second]) as run:
+                result = await orchestrator.handle(request)
+                statuses = [s["success"] for s in result.structured.values()]
+                print("各步状态", statuses, "聚合结果", result.success)
+                assert statuses == ([True, False] if first_ok else [False])
+                assert run.await_count == len(statuses) and result.success == first_ok
+        return
     for score in (59, 60):
         orchestrator = Orchestrator()
         responses = [
@@ -117,7 +136,9 @@ if __name__ == "__main__":
              "intent_plan", "intent_clarify", "intent_error",
              "rag", "resume_full", "exam_full", "interview_full", "index", "hybrid",
              "short", "long", "general", "low", "web", "memory", "stream", "pipeline",
-             "demo", "resume", "exam", "interview")
+             "demo", "resume", "exam", "interview", "general_web", "pipeline_failure",
+             "intent_misfire", "intent_invalid", "intent_timeout",
+             "hyde", "multi_query", "empty", "rerank_error", "memory_compare", "summary_update")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("case", nargs="?", choices=cases, default="intent_qa")
     selected = parser.parse_args().case
@@ -129,9 +150,18 @@ if __name__ == "__main__":
         web_search_mcp_url="https://example.invalid",
     )
     with tracing_context(enabled=False), patch("backend.config.get_settings", return_value=settings):
-        if selected.startswith("intent_"):
+        if selected in ("intent_misfire", "intent_invalid", "intent_timeout"):
+            from docs.learning.routing_lab import run_routing
+            asyncio.run(run_routing(selected))
+        elif selected.startswith("intent_"):
             from docs.learning.intent_lab import run_intent
             asyncio.run(run_intent(selected))
+        elif selected in ("hyde", "multi_query", "empty", "rerank_error"):
+            from docs.learning.strategy_lab import run_strategy
+            asyncio.run(run_strategy(selected))
+        elif selected in ("memory_compare", "summary_update"):
+            from docs.learning.recall_lab import run_recall
+            asyncio.run(run_recall(selected))
         elif selected in ("resume_full", "exam_full", "interview_full"):
             from docs.learning.agents_lab import run_agent
             asyncio.run(run_agent(selected))
@@ -154,7 +184,7 @@ if __name__ == "__main__":
             folder = root / "backend/agents/interview/manual_tests"
             sys.path.insert(0, str(folder))  # 原脚本从同级目录导入 itv_fixtures
             runpy.run_path(str(folder / "itv_07_05_check_stage.py"), run_name="__main__")
-        elif selected == "pipeline":
-            asyncio.run(run_pipeline())
+        elif selected in ("pipeline", "pipeline_failure"):
+            asyncio.run(run_pipeline(failure=selected == "pipeline_failure"))
         else:
             asyncio.run(run_qa(selected))
