@@ -45,14 +45,24 @@
 
 **再看发送。** 打开 [/chat](http://localhost:3000/chat)，先设好下面的断点，再输入「你好」并按回车。浏览器暂停在 `fetch` 时，先继续执行，让请求真正发出去。
 
+**POST 到底在哪里匹配？** [工作台第 2 步](eduagent_studio.html#intent_rule/httpMatch-277)展示路径的组成。[应用前缀](../../backend/main.py#L79) `/api/v1`、[模块前缀](../../backend/api/router.py#L11) `/chat` 和[装饰器](../../backend/api/v1/unified_chat.py#L277) `@router.post("/stream")` 共同注册了 `POST /api/v1/chat/stream`。装饰器在加载模块时执行。每次请求到达后，框架匹配到这个接口，再按照[第 280 行的 Depends](../../backend/api/v1/unified_chat.py#L280) 准备 `current_user`。所以发送消息后，项目内的第一个后端断点可以停在鉴权函数里。
+
+下面是「你好」路线中适合初次调试的断点。两个调试器各自暂停和恢复。浏览器拿到响应头就能继续运行，后续读流与后端生成事件可能交错。
+
 | 在哪里停 | 在 Watch 中查看 | 这一刻发生了什么 |
 | --- | --- | --- |
-| 浏览器 [UnifiedChatView.vue:219](../../frontend/src/views/UnifiedChatView.vue#L219) | `[text, sessionId.value]` | Vue 准备提交输入文本和会话编号 |
+| 浏览器 [UnifiedChatView.vue:219](../../frontend/src/views/UnifiedChatView.vue#L219) | `[text, sessionId.value, Boolean(auth.token)]` | 核对消息、会话编号和凭证是否存在 |
+| PyCharm [dependencies.py:54](../../backend/dependencies.py#L54) | `credentials.scheme, bool(credentials.credentials)` | HTTPBearer 已拆出凭证，准备校验 JWT |
+| PyCharm [dependencies.py:59](../../backend/dependencies.py#L59) | `bool(payload.get("sub")), payload.get("role", "student")` | 解码成功，即将读取用户字段 |
+| PyCharm [dependencies.py:69](../../backend/dependencies.py#L69) | `bool(user_id), role, bool(tenant_id)` | 鉴权通过，返回字典供接口参数使用 |
+| PyCharm [unified_chat.py:298](../../backend/api/v1/unified_chat.py#L298) | `req.message, current_user["role"]` | 请求字段校验通过，进入接口，定义内部生成器函数 |
 | PyCharm [unified_chat.py:379](../../backend/api/v1/unified_chat.py#L379) | `req.message, req.session_id` | FastAPI 已完成校验，接口准备返回 SSE 响应 |
 | PyCharm [unified_chat.py:300](../../backend/api/v1/unified_chat.py#L300) | `req.message` | 开始生成响应内容，准备调用规则函数 |
 | PyCharm [unified_chat.py:168](../../backend/api/v1/unified_chat.py#L168) | `t_lower in _HELLO_KEYWORDS` | 清理后的问候语命中规则，结果为 True |
 | PyCharm [unified_chat.py:302](../../backend/api/v1/unified_chat.py#L302) | `pre_reply == _REPLY_HELLO` | 将整段问候语封装为一个 token 事件 |
+| 浏览器 [UnifiedChatView.vue:257](../../frontend/src/views/UnifiedChatView.vue#L257) | `raw.slice(0, 72)` | 已把字节块解码并拆出完整的 `data:` 行，准备解析 JSON |
 | 浏览器 [UnifiedChatView.vue:277](../../frontend/src/views/UnifiedChatView.vue#L277) | `evt.content` | 浏览器读到回复，即将追加到流式文本 |
+| 浏览器 [UnifiedChatView.vue:245](../../frontend/src/views/UnifiedChatView.vue#L245) | `[done, buf.length]` | 设条件 `done === true`，仅在读流结束时停下。这个布尔值和响应内的 `done` 事件分开观察 |
 | 浏览器 [UnifiedChatView.vue:326](../../frontend/src/views/UnifiedChatView.vue#L326) | `streamingText.value` | 连接已读完，准备将完整回复放进消息列表 |
 
 **如何确认这就是一次 POST？** 在 Network 搜索 `stream`，选中路径为 `/api/v1/chat/stream` 的 POST，核对 Payload 中的 `message` 和 `session_id`。跨域时还可能出现 OPTIONS 预检请求。
@@ -88,6 +98,8 @@
 ## 使用 Studio 定位源码
 
 - Studio 提供路线导航。切换路线或点击节点只更新图与源码说明，实际请求由你在 Vue 页面提交。
+- 右侧的阶段菜单可以跳到鉴权、模型路由、浏览器读流等环节。紫色「读源码」节点解释注册与参数声明，点「跳到断点」可直接定位到下一个可暂停的位置。点虚线分支会跳到对照路线的相应步骤。
+- 想观察框架内部时，展开「跟进框架断点」。例如在本项目环境的 `starlette/routing.py:736` 观察 `scope["method"], scope["path"], scope["endpoint"].__name__`，再到 `fastapi/routing.py:298` 看依赖解析，最后到第 308 行看参数是否齐全。框架文件位于解释器的 `site-packages` 下，版本变化时按函数名定位。
 - 按 `V` 切换流程图和深度导图，用左右方向键浏览步骤。在导图中搜索函数名或 `unified_chat.py:300`，按 Enter 到下一处，Shift + Enter 回到上一处。
 - 用「复制位置」定位源码，「复制断点清单」保存当前路线。前端表达式放到浏览器 Watch，Python 表达式放到 PyCharm Watches。条件表达式可填入对应断点的 Condition。
 - 暂停时高亮行通常尚未执行。用 Step Over 执行当前行，Step Into 进入函数，Resume 继续到下个断点。浏览器和 PyCharm 各自控制暂停和继续，切换窗口前先恢复当前窗口的执行。
@@ -106,7 +118,9 @@
 | 现象 | 先检查什么 |
 | --- | --- |
 | 后端断点一直未命中 | 在 Network 核对完整路径和端口。确认正在调试接收请求的 Uvicorn 进程，浏览器也已从发送断点继续。 |
-| 请求返回 401、403 或 422 | 前两种先检查登录状态和账号权限。422 查看响应的 `detail` 和 Payload 字段，校验失败时业务断点可能不会命中。 |
+| POST 返回 404 或 405 | 核对服务端口、完整路径和 HTTP 方法。前端页面地址 `/chat` 和接口路径 `/api/v1/chat/stream` 不同。 |
+| 聊天返回 403 或 401 | 本项目 FastAPI 0.117.1 中，缺少 Bearer 凭证或认证方式不符时，HTTPBearer 可直接返回 403。JWT 无效、过期或缺少用户 ID 时，`get_current_user` 返回 401。 |
+| 鉴权已通过，业务断点没停，响应为 422 | 看响应 `detail` 中的 `loc` 和 `msg`，对照 Payload 检查字段和长度。若 JSON 本身无法解析，422 也可能发生在鉴权之前。 |
 | HTTP 200 但页面没有完整答案 | 检查 SSE 中是否出现 `error`，以及后端对应请求的异常日志。流开始后仍可能发生模型或检索错误。 |
 | 只看到问候语，模型断点没有停 | 「你好」在 AI 助手页面命中规则。改用技术问题，或切到智能问答页面观察不同分支。 |
 | 前端地址能打开，聊天却跨域失败 | 对照 [Vite 配置](../../frontend/vite.config.ts) 与 [后端允许的来源](../../backend/main.py#L70)，确认 `VITE_API_BASE_URL` 指向预期后端。 |

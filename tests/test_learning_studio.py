@@ -107,6 +107,33 @@ def test_studio_request_and_response(route):
         assert route["page"] == "/qa"
 
 
+@pytest.mark.parametrize("route", ROUTES, ids=lambda route: route["id"])
+def test_post_matching_and_dependency_order(route):
+    """注册和参数声明可供阅读。运行时先解析依赖，再调用处理函数。"""
+    steps = steps_of(route)
+    _, _, endpoint, module = ENTRY_POINTS[route["page"]]
+    path = f"backend/api/v1/{module}"
+    suffix = endpoint.removeprefix(route["page"])
+    handler = post_handler_lines(path, suffix)
+    first_call = next(i for i, s in enumerate(steps)
+                      if s["path"] == path and s["line"] in handler and not s.get("static"))
+    before = steps[:first_call]
+    assert steps[0]["subtitle"] == "POST /api/v1" + endpoint
+    assert [s["trace"] for s in before if s.get("trace")] == [
+        "match", "depends", "bearer", "inject", "validate",
+    ]
+    match, depends, bearer, schema = [s for s in before if s.get("static")]
+    assert match["path"] == depends["path"] == schema["path"] == path
+    assert match["endpoint"] == "/api/v1" + endpoint
+    assert f'@router.post("{suffix}"' in dict(match["code"])[match["line"]]
+    assert "Depends(get_current_user)" in dict(depends["code"])[depends["line"]]
+    assert "Depends(bearer_scheme)" in dict(bearer["code"])[bearer["line"]]
+    assert [s["line"] for s in before if s["path"] == "backend/dependencies.py"
+            and not s.get("static")] == [54, 59, 69]
+    if route["page"] == "/chat":
+        assert [s["line"] for s in steps[first_call:first_call + 3]] == [298, 379, 300]
+
+
 def test_greeting_stops_before_model_routing():
     route = next(r for r in ROUTES if r["id"] == "intent_rule")
     assert route["page"] == "/chat"
@@ -147,7 +174,12 @@ def test_studio_steps(route):
     for step in steps:
         flow.setdefault(step["flowNode"], []).append(step["num"])
     assert flow == route["flowSteps"]
-    assert set(route["nodes"]) == set(flow)
+    # 流程图按节点插入顺序连线，阶段选择器依赖每个阶段都有独立入口。
+    assert list(route["nodes"]) == list(flow)
+    assert all(nums == list(range(nums[0], nums[-1] + 1)) for nums in flow.values())
+    for phase in phases:
+        first = phase["steps"][0]
+        assert flow[first["flowNode"]][0] == first["num"]
     assert all(title.strip() for title in route["nodes"].values())
 
 
