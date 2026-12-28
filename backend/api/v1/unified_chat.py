@@ -2,12 +2,12 @@
 # 统一 AI 助手入口：意图识别 → 路由决策可视化 → Agent 执行
 #
 # SSE 事件类型：
-#   routing_decision  路由决策结果（agent_type / confidence / reason / execution_mode）
+#   routing_decision  路由决策（label / agent_type / agent_display / reason / execution_mode / fallback_used）
 #   progress          QA 流水线进度提示（检索知识库...等）
 #   token             QA Agent 流式 token
 #   guidance          非 QA 意图的引导消息（含跳转链接）
 #   pipeline_plan     多 Agent 协同计划（steps 数组，含各步 label/desc/action_url）
-#   meta              QA 回答完毕后的元数据（answer_mode / sources 等）
+#   meta              QA 回答完毕后的元数据（answer_mode / confidence / sources）
 #   done              流结束信号
 #   error             异常
 
@@ -28,14 +28,6 @@ from backend.core.logger import get_logger
 router = APIRouter()
 logger = get_logger(__name__)
 
-
-# ── Agent 中文名映射（路由卡片展示用）──────────────────────────
-_AGENT_DISPLAY = {
-    AgentType.QA:        "智能问答",
-    AgentType.EXAM:      "试卷批改",
-    AgentType.RESUME:    "简历审查",
-    AgentType.INTERVIEW: "模拟面试",
-}
 
 # ── 非 QA 意图的引导消息和跳转路径 ─────────────────────────────
 # exam/resume/interview 需要专门的页面（上传文件/选岗位），统一入口不直接执行，
@@ -210,49 +202,31 @@ _ROUTE_PROMPT = """判断用户需求应路由到哪个功能。
 
 用户输入：{message}"""
 
-# label → AgentType 映射（multi_agent / clarify 用 QA 占位）
-_LABEL_TO_AGENT: dict[str, AgentType] = {
-    "qa":          AgentType.QA,
-    "exam":        AgentType.EXAM,
-    "resume":      AgentType.RESUME,
-    "interview":   AgentType.INTERVIEW,
-    "multi_agent": AgentType.QA,   # pipeline 入口，以 QA 作占位
-    "clarify":     AgentType.QA,
+# 计划和追问没有单一目标 Agent，路由卡直接展示对应意图。
+_ROUTES: dict[str, tuple[AgentType | None, ExecutionMode, str]] = {
+    "qa":          (AgentType.QA,        ExecutionMode.SINGLE,   "智能问答"),
+    "exam":        (AgentType.EXAM,      ExecutionMode.SINGLE,   "试卷批改"),
+    "resume":      (AgentType.RESUME,    ExecutionMode.SINGLE,   "简历审查"),
+    "interview":   (AgentType.INTERVIEW, ExecutionMode.SINGLE,   "模拟面试"),
+    "multi_agent": (None,                ExecutionMode.PIPELINE, "综合求职准备"),
+    "clarify":     (None,                ExecutionMode.CLARIFY,  "意图待确认"),
 }
-
-# label → ExecutionMode 映射
-_LABEL_TO_MODE: dict[str, ExecutionMode] = {
-    "qa":          ExecutionMode.SINGLE,
-    "exam":        ExecutionMode.SINGLE,
-    "resume":      ExecutionMode.SINGLE,
-    "interview":   ExecutionMode.SINGLE,
-    "multi_agent": ExecutionMode.PIPELINE,
-    "clarify":     ExecutionMode.CLARIFY,
-}
-
-_VALID_LABELS = frozenset(_LABEL_TO_AGENT.keys())    # 合法 label 集合（校验 LLM 输出用）
 
 
 @dataclass
 class _RouteResult:
-    """LLM 路由结果，对齐前端展示需要的字段。"""
-    label:          str            # "qa"|"exam"|"resume"|"interview"|"multi_agent"|"clarify"
-    agent_type:     AgentType      # 由 label 映射
-    execution_mode: ExecutionMode  # 由 label 映射
-    confidence:     float          # LLM 路由固定返回 0.85（无置信度概念，仅供前端展示）
-    reason:         str            # 一句话判断依据
+    """实际执行的路由。fallback_used 仅标记意图识别阶段的降级。"""
+    label: str
+    agent_type: AgentType | None
+    agent_display: str
+    execution_mode: ExecutionMode
+    reason: str
+    fallback_used: bool = False
+
 
 async def _llm_route(message: str) -> _RouteResult:
-    """
-    调用 LLM 对用户输入做跨 Agent 路由判断。
-
-    跨 Agent 路由直接用中转站模型判断，
-    无需本地分类模型（这个路径调用频率低，LLM 开销可接受）。
-    异常时降级返回 qa 路由，不阻断 SSE 流。
-
-    参数：message（用户原始输入）
-    返回：_RouteResult（label + agent_type + execution_mode + confidence + reason）
-    """
+    """使用模型返回的意图和依据。无法取得有效意图时转入问答并标记降级。"""
+    fallback_used = False
     try:
         llm = get_llm("intent", temperature=0)       # 取"intent"专用模型（3.4 配置），温度0求稳定
         resp = await llm.ainvoke([                    # 调 LLM
@@ -260,27 +234,36 @@ async def _llm_route(message: str) -> _RouteResult:
         ])
         raw = resp.text.strip()
         parsed = json.loads(raw)                      # 解析 LLM 返回的 JSON
-        label = parsed.get("label", "qa").strip().lower()    # 取 label（缺省 qa）
-        reason = parsed.get("reason", "LLM 路由判断")        # 取判断依据
-
-        if label not in _VALID_LABELS:               # LLM 返回了非法 label → 降级 qa
+        if not isinstance(parsed, dict):
+            raise ValueError("路由结果必须为 JSON 对象")
+        raw_label = parsed.get("label")
+        label = raw_label.strip().lower() if isinstance(raw_label, str) else ""
+        reason = parsed.get("reason")
+        if label not in _ROUTES:
             logger.warning("unified_chat.llm_route_unknown_label", label=label, fallback="qa")
             label = "qa"
-
-        logger.info("unified_chat.llm_route_result", label=label, reason=reason)
-
-    except Exception as e:                            # 调用/解析失败 → 降级 qa，不阻断流
+            fallback_used = True
+            reason = "模型未返回有效的意图标签，已转入智能问答"
+        else:
+            reason = reason.strip() if isinstance(reason, str) else ""
+            reason = reason or "模型未提供判断依据"
+            logger.info("unified_chat.llm_route_result", label=label, reason=reason)
+    except Exception as e:
         logger.warning("unified_chat.llm_route_failed", error=str(e), fallback="qa")
-        label  = "qa"
-        reason = "路由判断异常，默认转入智能问答"
+        label = "qa"
+        fallback_used = True
+        reason = "意图识别失败，已转入智能问答"
 
-    return _RouteResult(                              # 组装路由结果
+    agent_type, execution_mode, agent_display = _ROUTES[label]
+    return _RouteResult(
         label=label,
-        agent_type=_LABEL_TO_AGENT[label],           # label → AgentType
-        execution_mode=_LABEL_TO_MODE[label],        # label → ExecutionMode
-        confidence=0.85,                             # 固定值，仅供前端展示
+        agent_type=agent_type,
+        agent_display=agent_display,
+        execution_mode=execution_mode,
         reason=reason,
+        fallback_used=fallback_used,
     )
+
 
 class UnifiedChatRequest(BaseModel):
     session_id: str = Field(..., description="会话 ID")
@@ -323,12 +306,13 @@ async def unified_chat_stream(
         # ── Step 1：LLM 路由判断 ────────────────────────────
         decision = await _llm_route(req.message)      # 得到 _RouteResult（label/agent_type/mode/...）
 
-        # ── Step 2：推送路由决策卡片（前端显示"已转接到 XX"）──────
+        # ── Step 2：推送实际路由和降级状态 ─────────────────────
         yield _sse({
             "type":           "routing_decision",
-            "agent_type":     decision.agent_type.value,
-            "agent_display":  _AGENT_DISPLAY.get(decision.agent_type, ""),  # 中文名
-            "confidence":     round(decision.confidence, 4),
+            "label":          decision.label,
+            "agent_type":     decision.agent_type.value if decision.agent_type else None,
+            "agent_display":  decision.agent_display,
+            "fallback_used":  decision.fallback_used,
             "reason":         decision.reason,
             "execution_mode": decision.execution_mode.value,
         })
@@ -456,7 +440,3 @@ async def _stream_qa_agent(req: UnifiedChatRequest, current_user: dict):
     # ④ QA 答完 → 推 meta（答案模式 / 来源 / 置信度），前端据此显示"引用了 N 篇"
     if answer_mode:
         yield _sse({"type": "meta", "answer_mode": answer_mode, "confidence": confidence, "sources": sources})
-
-
-if __name__ == '__main__':
-    print(_pre_filter(text="你好."))

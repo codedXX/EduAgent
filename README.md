@@ -29,7 +29,9 @@ EduAgent 将这四类业务分别封装为独立的 AI Agent，每个 Agent 融�
 | **简历审查（Resume）** | 六维度评分并给出改进建议 | PDF 解析 + 结构化抽取 + 多维度并行评分 |
 | **模拟面试（Interview）** | 五阶段全程技术面试陪练 | 状态机对话 + Think Tool 双轨质量评估 |
 
-四个 Agent 之上由 **Orchestrator 编排层**统一做意图路由与多 Agent 串联 Pipeline。
+**AI 助手**通过 `POST /api/v1/chat/stream` 接收消息。问候等规则命中后直接回复，其余消息交给模型识别意图。路由卡片根据 `routing_decision` 事件的 `execution_mode` 和 `fallback_used` 显示识别成功、需要澄清、多 Agent 协同或已降级处理。模型调用失败或意图标签无效时，系统转入智能问答。
+
+在 [Debugger 中核对路由状态](docs/learning/README.md#核对路由状态)。RAG 标签显示问答检索分数，来自单独的 `meta` 事件。
 
 ---
 
@@ -215,7 +217,7 @@ EduAgent/
 │   ├── main.py                  # FastAPI 入口 & lifespan（MCP 服务 + DB 迁移）
 │   ├── config.py                # pydantic-settings 配置（从 .env.local 读取）
 │   ├── dependencies.py          # JWT 鉴权依赖注入
-│   ├── api/v1/                  # 路由：qa / exam / resume / interview / auth
+│   ├── api/v1/                  # 路由：unified_chat / qa / exam / resume / interview / auth
 │   ├── agents/                  # 四大 Agent
 │   │   ├── qa/                  # graph.py / nodes.py / state.py / prompts.py
 │   │   ├── exam/
@@ -238,13 +240,41 @@ EduAgent/
 ├── scripts/
 │   ├── init_milvus.py           # 初始化向量集合
 │   ├── seed_data.py             # 填充测试数据
+│   ├── seed_interview_questions.py  # 导入面试题
+│   ├── seed_standard_exam.py    # 导入标准试卷
+│   ├── manual_tests/            # 独立的手动联调脚本
 │   └── build_knowledge_base.py  # 导入知识库文档
+├── learning/
+│   ├── review/                  # Python 和框架练习
+│   ├── understant_sse/          # SSE 示例
+│   └── mcp/                     # MCP 加法服务与客户端
+├── docs/learning/               # 调试工作台、断点指南与思维导图
+├── tests/                       # pytest 自动化测试
+│   └── self_checks/             # 从业务模块移出的独立自测
 ├── check_env.py                 # 环境自检
-├── tests/                       # 远程模型接口的离线测试
 ├── requirments.txt
 ├── docker-compose.yml
 └── .env.example
 ```
+
+---
+
+## 测试与学习示例
+
+在项目根目录运行 `python -m pytest -q tests` 执行自动化测试。以下自测和示例需要单独启动。
+
+| 命令 | 用途 |
+|------|------|
+| `python -m tests.self_checks.qa_nodes` | 验证问候词规则和问答记忆节点 |
+| `python -m tests.self_checks.resume_nodes` | 默认只编译简历图并核对节点。另传 `--state` 和 `--student-id` 会调用模型并写入测试库 |
+| `python -m tests.self_checks.database` | 只读检查数据库连接和表数量 |
+| `python -m tests.self_checks.auth` | 在本机 8000 端口单独启动认证路由，需先停止占用该端口的服务 |
+| `python -m tests.self_checks.orchestrator --help` | 查看问答与摘要自测参数。两项都会调用模型，问答还可能写入数据库 |
+| `python -m tests.self_checks.exam_publish` | 在测试库写入临时提交，验证成绩发布，随后清理本次记录 |
+
+运行 MCP 加法示例时，在一个终端运行 `python -m learning.mcp.hello_mcp`，再在另一终端运行 `python -m learning.mcp.check_hello`。示例使用本机 8009 端口。
+
+需要初始化面试题库时，在开发库上运行一次 `python -m scripts.seed_interview_questions`。每次执行都会新增 10 道题。
 
 ---
 
@@ -260,8 +290,6 @@ python scripts/build_knowledge_base.py --file "课程讲义.md" --course_id "课
 初始化脚本遇到已有集合会跳过。导入默认通过中转站生成上下文，加上 `--no-context` 可跳过这一步，导入时只需百炼密钥。文档分块与用户查询都会发送给百炼，候选片段会提交给重排接口。
 
 [百炼向量接口](https://help.aliyun.com/zh/model-studio/text-embedding-synchronous-api/)每批最多处理 20 条，建库与查询都使用 1024 维稠密向量。关键词分支对中文双字和英文单词进行哈希和词频归一化，无需加载模型。Milvus 混合召回后由[百炼重排接口](https://help.aliyun.com/zh/model-studio/text-rerank-api)评分。更换模型后建议用课程样本复核原有的 0.75 置信度阈值。
-
-在项目根目录运行 `python -m pytest -q tests` 可离线验证请求格式及检索流程。
 
 ---
 

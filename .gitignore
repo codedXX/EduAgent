@@ -19,7 +19,7 @@ __pycache__/
 *.log
 *.db
 *.sqlite*
-/review/my_output/
+/learning/review/my_output/
 /backend/agents/resume/resume.json
 
 # Local model weights

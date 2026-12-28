@@ -178,25 +178,3 @@ async def compress_to_summary(
         summary_length=len(summary),
     )
     return summary
-
-if __name__ == '__main__':
-    # print(build_config(student_id="abc123", session_id="xyz789"))
-    # print(get_memory_saver(agent_type="qa"))
-    # ── 测试 2：滑动窗口裁剪 ─────────────────────────────────────
-    messages = [SystemMessage(content="你是教学助手")]
-    print(messages[0].text)
-    print(messages[0].content)
-    for i in range(1, 7):  # 模拟 6 轮对话
-        messages.append(HumanMessage(content=f"问题{i}"))
-        messages.append(AIMessage(content=f"回答{i}"))
-    # # print(f'messages: {messages}')
-    # # trimmed = trim_messages_to_window(messages, window_size=3)
-    # # print(f'trimmed: {trimmed}')
-    # print(should_trigger_summary(messages, threshold=10))
-
-    import asyncio
-    async def main():
-        if should_trigger_summary(messages, threshold=3):
-            summary = await compress_to_summary(messages)
-            print(f'summary:{summary}')
-    asyncio.run(main())

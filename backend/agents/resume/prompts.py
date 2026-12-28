@@ -255,21 +255,3 @@ DIAGNOSE_THINK_PROMPT = """在生成简历问题诊断清单之前，请先进�
 4. 哪些问题最影响面试官的第一印象，应列为高优先级？
 
 直接输出分析内容，不加任何前缀标签。"""
-
-
-# ──────────────────────────────────────────────────────────────
-# 模块自测：验证占位符填充（不依赖大模型）
-# ──────────────────────────────────────────────────────────────
-if __name__ == "__main__":
-    print("六维度数量:", len(DIMENSION_REVIEW_PROMPTS))
-    print("维度键:", list(DIMENSION_REVIEW_PROMPTS.keys()))
-
-    # # 填充提取提示
-    p1 = EXTRACT_STRUCTURED_PROMPT.format(resume_text="张三，后端开发，熟悉Spring Boot")
-    print("提取提示填充后开头:", repr(p1[:24]))
-    #
-    # # 填充一个维度提示（3 个占位符都给值）
-    p2 = DIMENSION_REVIEW_PROMPTS["project_depth"].format(
-        focus="项目是否有量化数据", structured_summary="姓名：张三", resume_text="项目：电商系统")
-    print("project_depth 填充后含评审重点:", "项目是否有量化数据" in p2)
-    print("project_depth 含评分标准 90-100:", "90-100" in p2)

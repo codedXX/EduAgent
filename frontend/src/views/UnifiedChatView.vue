@@ -24,14 +24,7 @@
 
         <template v-for="(msg, i) in messages" :key="i">
           <!-- 路由决策卡片（仅 assistant 消息有） -->
-          <RoutingDecisionCard
-            v-if="msg.routingDecision"
-            :agent-type="msg.routingDecision.agent_type"
-            :agent-display="msg.routingDecision.agent_display"
-            :confidence="msg.routingDecision.confidence"
-            :reason="msg.routingDecision.reason"
-            :execution-mode="msg.routingDecision.execution_mode"
-          />
+          <RoutingDecisionCard v-if="msg.routingDecision" :decision="msg.routingDecision" />
 
           <!-- 多 Agent 协同管道计划卡片 -->
           <PipelinePlanCard
@@ -61,14 +54,7 @@
 
         <!-- 流式气泡 -->
         <template v-if="isStreaming">
-          <RoutingDecisionCard
-            v-if="streamingRouting"
-            :agent-type="streamingRouting.agent_type"
-            :agent-display="streamingRouting.agent_display"
-            :confidence="streamingRouting.confidence"
-            :reason="streamingRouting.reason"
-            :execution-mode="streamingRouting.execution_mode"
-          />
+          <RoutingDecisionCard v-if="streamingRouting" :decision="streamingRouting" />
           <ChatBubble role="assistant">
             <template v-if="streamingText">
               <MarkdownRenderer :content="streamingText" />
@@ -121,20 +107,12 @@ import { MagicStick } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import ChatBubble from '@/components/chat/ChatBubble.vue'
 import MarkdownRenderer from '@/components/chat/MarkdownRenderer.vue'
-import RoutingDecisionCard from '@/components/chat/RoutingDecisionCard.vue'
+import RoutingDecisionCard, { type RoutingDecision } from '@/components/chat/RoutingDecisionCard.vue'
 import PipelinePlanCard from '@/components/chat/PipelinePlanCard.vue'
 import { useAuthStore } from '@/stores/auth'
 
 const router = useRouter()
 const auth = useAuthStore()
-
-interface RoutingDecision {
-  agent_type: string
-  agent_display: string
-  confidence: number
-  reason: string
-  execution_mode: string
-}
 
 interface GuidanceInfo {
   message: string
@@ -280,9 +258,10 @@ async function sendMessage() {
 
           if (evt.type === 'routing_decision') {
             pendingRouting = {
+              label:          evt.label,
               agent_type:     evt.agent_type,
               agent_display:  evt.agent_display,
-              confidence:     evt.confidence,
+              fallback_used:  evt.fallback_used,
               reason:         evt.reason,
               execution_mode: evt.execution_mode,
             }
@@ -319,7 +298,9 @@ async function sendMessage() {
             lastSources.value    = evt.sources ?? []
 
           } else if (evt.type === 'error') {
-            throw new Error(evt.message ?? 'SSE error')
+            // 路由已经完成，后续问答失败时仍保留路由卡和已收到的正文。
+            progressStage.value = ''
+            streamingText.value += (streamingText.value ? '\n\n' : '') + '问答服务异常，请稍后重试。'
           }
         } catch {
           // 忽略非 JSON 行
@@ -342,10 +323,10 @@ async function sendMessage() {
         routingDecision: pendingRouting ?? undefined,
         guidance:        pendingGuidance,
       })
-    } else if (streamingText.value) {
+    } else if (streamingText.value || pendingRouting) {
       messages.value.push({
         role:            'assistant',
-        content:         streamingText.value,
+        content:         streamingText.value || '暂未收到回复，请稍后重试。',
         sources:         lastSources.value,
         routingDecision: pendingRouting ?? undefined,
       })

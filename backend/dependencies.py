@@ -4,9 +4,7 @@ from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials  # 解析 Authorization: Bearer 头
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine, async_sessionmaker
 from jose import JWTError, jwt                       # python-jose：JWT 的编解码库
-import os,sys
-eduagents_path = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.append(eduagents_path)
+
 from backend.config import get_settings
 
 settings = get_settings()
@@ -69,22 +67,3 @@ async def get_current_user(
         raise credentials_exception
 
     return {"user_id": user_id, "role": role, "tenant_id": tenant_id}
-if __name__ == '__main__':
-    ...
-    # test_get_db.py（项目根目录）
-    import asyncio
-    from sqlalchemy import text
-    async def main():
-        # 模拟 FastAPI 调用依赖：迭代一次拿到 session，跑一条查询
-        async for db in get_db():
-            r = await db.execute(text(
-                "SELECT current_database(), "
-                "count(*) FROM information_schema.tables WHERE table_schema = :s"
-            ), {"s": "public"})
-            row = r.fetchone()
-            print("get_db 连到库:", row[0])
-            print("public 下表数量:", row[1])
-
-
-    asyncio.run(main())
-    print("get_db 测试通过 ✅")

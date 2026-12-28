@@ -41,41 +41,54 @@
 
 打开浏览器开发者工具。**Network** 查看实际请求和响应，**Sources** 按文件名搜索 Vue 或 TypeScript 源码，点击行号设置断点。后端 Python 断点在 PyCharm 编辑器左侧设置。
 
-**先看登录。** [LoginView.vue 第 73 行](../../frontend/src/views/LoginView.vue#L73) 调用登录接口，发送 `POST /api/v1/auth/login`。[auth.py 第 62 行](../../backend/api/v1/auth.py#L62) 查询账号，密码校验通过后签发 JWT。之后聊天请求携带 Bearer 凭证，[get_current_user](../../backend/dependencies.py#L40) 验证后给接口提供当前用户。检查登录状态即可，分享截图前请遮住凭证。
+**先看登录。** [LoginView.vue 第 73 行](../../frontend/src/views/LoginView.vue#L73) 调用登录接口，发送 `POST /api/v1/auth/login`。[auth.py 第 61 行](../../backend/api/v1/auth.py#L61) 查询账号，密码校验通过后签发 JWT。之后聊天请求携带 Bearer 凭证，[get_current_user](../../backend/dependencies.py#L38) 验证后给接口提供当前用户。检查登录状态即可，分享截图前请遮住凭证。
 
 **再看发送。** 打开 [/chat](http://localhost:3000/chat)，先设好下面的断点，再输入「你好」并按回车。浏览器暂停在 `fetch` 时，先继续执行，让请求真正发出去。
 
 | 在哪里停 | 在 Watch 中查看 | 这一刻发生了什么 |
 | --- | --- | --- |
-| 浏览器 [UnifiedChatView.vue:241](../../frontend/src/views/UnifiedChatView.vue#L241) | `[text, sessionId.value]` | Vue 准备提交输入文本和会话编号 |
-| PyCharm [unified_chat.py:395](../../backend/api/v1/unified_chat.py#L395) | `req.message, req.session_id` | FastAPI 已完成校验，接口准备返回 SSE 响应 |
-| PyCharm [unified_chat.py:317](../../backend/api/v1/unified_chat.py#L317) | `req.message` | 开始生成响应内容，准备调用规则函数 |
-| PyCharm [unified_chat.py:176](../../backend/api/v1/unified_chat.py#L176) | `t_lower in _HELLO_KEYWORDS` | 清理后的问候语命中规则，结果为 True |
-| PyCharm [unified_chat.py:319](../../backend/api/v1/unified_chat.py#L319) | `pre_reply == _REPLY_HELLO` | 将整段问候语封装为一个 token 事件 |
-| 浏览器 [UnifiedChatView.vue:298](../../frontend/src/views/UnifiedChatView.vue#L298) | `evt.content` | 浏览器读到回复，即将追加到流式文本 |
-| 浏览器 [UnifiedChatView.vue:345](../../frontend/src/views/UnifiedChatView.vue#L345) | `streamingText.value` | 连接已读完，准备将完整回复放进消息列表 |
+| 浏览器 [UnifiedChatView.vue:219](../../frontend/src/views/UnifiedChatView.vue#L219) | `[text, sessionId.value]` | Vue 准备提交输入文本和会话编号 |
+| PyCharm [unified_chat.py:379](../../backend/api/v1/unified_chat.py#L379) | `req.message, req.session_id` | FastAPI 已完成校验，接口准备返回 SSE 响应 |
+| PyCharm [unified_chat.py:300](../../backend/api/v1/unified_chat.py#L300) | `req.message` | 开始生成响应内容，准备调用规则函数 |
+| PyCharm [unified_chat.py:168](../../backend/api/v1/unified_chat.py#L168) | `t_lower in _HELLO_KEYWORDS` | 清理后的问候语命中规则，结果为 True |
+| PyCharm [unified_chat.py:302](../../backend/api/v1/unified_chat.py#L302) | `pre_reply == _REPLY_HELLO` | 将整段问候语封装为一个 token 事件 |
+| 浏览器 [UnifiedChatView.vue:277](../../frontend/src/views/UnifiedChatView.vue#L277) | `evt.content` | 浏览器读到回复，即将追加到流式文本 |
+| 浏览器 [UnifiedChatView.vue:326](../../frontend/src/views/UnifiedChatView.vue#L326) | `streamingText.value` | 连接已读完，准备将完整回复放进消息列表 |
 
 **如何确认这就是一次 POST？** 在 Network 搜索 `stream`，选中路径为 `/api/v1/chat/stream` 的 POST，核对 Payload 中的 `message` 和 `session_id`。跨域时还可能出现 OPTIONS 预检请求。
 
 请求和回复共用一次 HTTP 交互。POST 负责提交输入，服务端以 `text/event-stream` 返回 SSE。查看响应里的 `data:` 行，问候分支依次发送 `token` 和 `done`。Vue 读取到响应流结束后再保存消息。
 
-**第 395 行为什么先于第 317 行？** 创建 `EventSourceResponse` 时先拿到异步生成器，等服务端开始迭代，才会执行生成器里的第 317 行。直接在两处下断点并按 Resume 就能看出先后顺序。
+**第 379 行为什么先于第 300 行？** 创建 `EventSourceResponse` 时先拿到异步生成器，等服务端开始迭代，才会执行生成器里的第 300 行。直接在两处下断点并按 Resume 就能看出先后顺序。
 
 ## 同一句话，两个入口
 
 | 首页入口 | 浏览器发出的请求 | 输入「你好」后的路径 |
 | --- | --- | --- |
-| [AI 助手](http://localhost:3000/chat) | [POST /api/v1/chat/stream](../../frontend/src/views/UnifiedChatView.vue#L241) | [统一入口规则](../../backend/api/v1/unified_chat.py#L317) 返回问候模板，跳过模型和知识库 |
+| [AI 助手](http://localhost:3000/chat) | [POST /api/v1/chat/stream](../../frontend/src/views/UnifiedChatView.vue#L219) | [统一入口规则](../../backend/api/v1/unified_chat.py#L300) 返回问候模板，跳过模型和知识库 |
 | [智能问答](http://localhost:3000/qa) | [POST /api/v1/qa/chat/stream](../../frontend/src/views/qa/QAChatView.vue#L233) | [问答接口](../../backend/api/v1/qa.py#L93) 启动 QA 图，[分类节点](../../backend/agents/qa/nodes.py#L270) 将输入判为 GENERAL。关闭联网时由模型直接生成回答 |
 
-再在 AI 助手问「Redis 是什么？」。如果规则未命中，观察 [第 324 行](../../backend/api/v1/unified_chat.py#L324) 的模型路由调用，在 [第 340 行](../../backend/api/v1/unified_chat.py#L340) 查看 `label`。当它为 `qa` 时，统一入口直接[取用 QA 图](../../backend/api/v1/unified_chat.py#L408)，无需再发一次问答专页的 POST。
+再在 AI 助手问「Redis 是什么？」。如果规则未命中，观察 [第 307 行](../../backend/api/v1/unified_chat.py#L307) 的模型路由调用，在 [第 324 行](../../backend/api/v1/unified_chat.py#L324) 查看 `label`。当它为 `qa` 时，统一入口直接[取用 QA 图](../../backend/api/v1/unified_chat.py#L392)，无需再发一次问答专页的 POST。
 
 模型分类、检索得分和来源都取决于本次请求。进入检索分支后，在 [qa/graph.py:44](../../backend/agents/qa/graph.py#L44) 查看 `state.get("is_high_confidence")`，判断后续会走知识库回答、直接回答还是联网补充。
+
+## 核对路由状态
+
+先在 [发送路由事件](../../backend/api/v1/unified_chat.py#L310) 处查看 `decision.label`、`decision.execution_mode.value`、`decision.fallback_used` 和 `decision.reason`。再到 [浏览器接收事件](../../frontend/src/views/UnifiedChatView.vue#L260) 处核对 `evt`，最后在 [路由卡片](../../frontend/src/components/chat/RoutingDecisionCard.vue#L61) 查看状态。
+
+| 卡片状态 | 触发条件 | 后续处理 |
+| --- | --- | --- |
+| 识别成功 | `fallback_used=false`，模式为 `single` | 执行问答或引导用户前往对应专页 |
+| 需要澄清 | 模式为 `clarify` | 返回追问，等待用户补充 |
+| 多 Agent 协同 | 模式为 `pipeline` | 返回求职计划，用户按步骤进入简历和面试页面 |
+| 已降级处理 | `fallback_used=true` | 模型调用失败、返回内容无法解析或标签无效，转入智能问答 |
+
+澄清和协同没有单一目标，`agent_type` 为 `null`。区分正常问答和降级问答时，两者的 `label` 都是 `qa`，查看 `fallback_used` 即可。路由事件不含评分。问答产生的 `meta.confidence` 仍用于 RAG 检索分数展示。
 
 ## 使用 Studio 定位源码
 
 - Studio 提供路线导航。切换路线或点击节点只更新图与源码说明，实际请求由你在 Vue 页面提交。
-- 按 `V` 切换流程图和深度导图，用左右方向键浏览步骤。在导图中搜索函数名或 `unified_chat.py:317`，按 Enter 到下一处，Shift + Enter 回到上一处。
+- 按 `V` 切换流程图和深度导图，用左右方向键浏览步骤。在导图中搜索函数名或 `unified_chat.py:300`，按 Enter 到下一处，Shift + Enter 回到上一处。
 - 用「复制位置」定位源码，「复制断点清单」保存当前路线。前端表达式放到浏览器 Watch，Python 表达式放到 PyCharm Watches。条件表达式可填入对应断点的 Condition。
 - 暂停时高亮行通常尚未执行。用 Step Over 执行当前行，Step Into 进入函数，Resume 继续到下个断点。浏览器和 PyCharm 各自控制暂停和继续，切换窗口前先恢复当前窗口的执行。
 - 可从页面下载完整 OPML，也可以打开[项目内的 OPML](eduagent.opml)。旧书签可通过[原流程图入口](eduagent.html)和[原思维导图入口](eduagent_debug_mindmap.html)继续访问。

@@ -11,71 +11,71 @@
           <outline text="在首页打开 AI 助手，发送“Redis 是什么？”。" />
           <outline text="POST /api/v1/chat/stream" />
           <outline text="01 · 从浏览器进入 FastAPI">
-            <outline text="#1 从 AI 助手发送 POST 请求 · frontend/src/views/UnifiedChatView.vue:241">
+            <outline text="#1 从 AI 助手发送 POST 请求 · frontend/src/views/UnifiedChatView.vue:219">
               <outline text="浏览器 Watch ({ session_id: sessionId.value, message: text })" />
               <outline text="message 为“Redis 是什么？”，session_id 取自当前登录用户。" />
               <outline text="在浏览器 Sources 中定位该行。回车或点击发送后先停在 fetch 之前，继续执行后在 Network 查看 stream 的 Payload。请求地址由 apiBase 与路径拼接，Authorization 由页面携带。" />
             </outline>
-            <outline text="#2 FastAPI 验证登录身份 · backend/dependencies.py:71">
+            <outline text="#2 FastAPI 验证登录身份 · backend/dependencies.py:69">
               <outline text="PyCharm Watch bool(user_id), role, bool(tenant_id)" />
               <outline text="身份校验成功时可见当前角色和租户是否存在。" />
               <outline text="这是多个接口共用的依赖。只跟本次请求时，等页面加载完成后再启用断点。若返回 401，检查登录状态并重新登录。" />
             </outline>
-            <outline text="#3 接收请求并创建 SSE 响应 · backend/api/v1/unified_chat.py:395">
+            <outline text="#3 接收请求并创建 SSE 响应 · backend/api/v1/unified_chat.py:379">
               <outline text="PyCharm Watch req.message, req.session_id" />
               <outline text="核对“Redis 是什么？”和刚才浏览器发送的会话 ID。" />
-              <outline text="main.py 第 79 行、api/router.py 第 11 行与本文件第 294 行依次注册 /api/v1、/chat、/stream。请求体经校验后才到此处，响应开始迭代时才进入第 317 行。" />
+              <outline text="main.py 第 79 行、api/router.py 第 11 行与本文件第 277 行依次注册 /api/v1、/chat、/stream。请求体经校验后才到此处，响应开始迭代时才进入第 300 行。" />
             </outline>
-            <outline text="#4 进入前置规则判断 · backend/api/v1/unified_chat.py:317">
+            <outline text="#4 进入前置规则判断 · backend/api/v1/unified_chat.py:300">
               <outline text="PyCharm Watch req.message" />
               <outline text="页面提交的完整文本。" />
               <outline text="按 Step Into 进入 _pre_filter。此处每次收到新的统一聊天请求都会经过。" />
             </outline>
-            <outline text="#5 对比原文与清洗结果 · backend/api/v1/unified_chat.py:176">
+            <outline text="#5 对比原文与清洗结果 · backend/api/v1/unified_chat.py:168">
               <outline text="PyCharm Watch t, t_lower" />
               <outline text="首尾空白、大小写及末尾标点会被处理。" />
               <outline text="问候、感谢和道别需要匹配整句。身份和功能规则在原文中搜索。" />
             </outline>
-            <outline text="#6 检查前置规则的返回值 · backend/api/v1/unified_chat.py:318">
+            <outline text="#6 检查前置规则的返回值 · backend/api/v1/unified_chat.py:301">
               <outline text="PyCharm Watch pre_reply is None" />
               <outline text="为 True 时继续识别意图。" />
-              <outline text="如果返回了模板，转到「规则拦截」跟踪第 319 行。" />
+              <outline text="如果返回了模板，转到「规则拦截」跟踪第 302 行。" />
             </outline>
           </outline>
           <outline text="02 · 检查模型路由">
-            <outline text="#7 把原文交给意图模型 · backend/api/v1/unified_chat.py:324">
+            <outline text="#7 把原文交给意图模型 · backend/api/v1/unified_chat.py:307">
               <outline text="PyCharm Watch req.message" />
               <outline text="保持原始大小写和标点。" />
               <outline text="按 Step Into 进入 _llm_route。" />
             </outline>
-            <outline text="#8 调用意图模型 · backend/api/v1/unified_chat.py:258">
+            <outline text="#8 调用意图模型 · backend/api/v1/unified_chat.py:232">
               <outline text="PyCharm Watch _ROUTE_PROMPT.format(message=message).splitlines()[-1]" />
               <outline text="提示词最后一行包含当前用户消息。" />
-              <outline text="第 257 行取得 intent 模型。本次 await 返回之前，resp 尚未赋值。" />
+              <outline text="第 231 行取得 intent 模型。本次 await 返回之前，resp 尚未赋值。" />
             </outline>
-            <outline text="#9 解析模型的原始返回 · backend/api/v1/unified_chat.py:262">
+            <outline text="#9 解析模型的原始返回 · backend/api/v1/unified_chat.py:236">
               <outline text="PyCharm Watch raw" />
               <outline text="观察是否为含 label 和 reason 的 JSON 文本。" />
-              <outline text="执行 json.loads 后才有 parsed。解析失败时流程转到第 273 行。" />
+              <outline text="执行 json.loads 后才有 parsed。解析失败时流程转到第 252 行。" />
             </outline>
-            <outline text="#10 校验六类意图 · backend/api/v1/unified_chat.py:266">
-              <outline text="PyCharm Watch label, reason, label in _VALID_LABELS" />
-              <outline text="观察标准化后的标签与判断理由。" />
-              <outline text="缺失 label 时默认使用 qa。未注册的字符串会进入第 267 行。" />
+            <outline text="#10 校验六类意图 · backend/api/v1/unified_chat.py:242">
+              <outline text="PyCharm Watch raw_label, label, label in _ROUTES" />
+              <outline text="核对模型原始标签、标准化后的标签以及是否命中路由表。" />
+              <outline text="合法标签选择对应功能。缺失、非字符串、空白或未知的标签都触发降级。" />
             </outline>
-            <outline text="#11 发送路由决策卡片 · backend/api/v1/unified_chat.py:327">
-              <outline text="PyCharm Watch decision.label, decision.execution_mode.value, decision.reason" />
-              <outline text="本路线跟踪 qa 分支。" />
-              <outline text="执行模式和展示的 Agent 类型仅用于说明，实际分支由 label 决定。" />
+            <outline text="#11 发送路由决策卡片 · backend/api/v1/unified_chat.py:310">
+              <outline text="PyCharm Watch decision.label, decision.execution_mode.value, decision.fallback_used, decision.reason" />
+              <outline text="本路线跟踪 qa，执行模式为 single，fallback_used 为 False。" />
+              <outline text="前端依据 fallback_used 和 execution_mode 展示状态。后端依据 label 选择分支。" />
             </outline>
-            <outline text="#12 按标签选择业务分支 · backend/api/v1/unified_chat.py:340">
+            <outline text="#12 按标签选择业务分支 · backend/api/v1/unified_chat.py:324">
               <outline text="PyCharm Watch label" />
               <outline text="qa" />
               <outline text="只有 qa 会在这个请求中运行问答图。" />
             </outline>
           </outline>
           <outline text="03 · 开启问答事件流">
-            <outline text="#13 查询问答图缓存 · backend/core/orchestrator.py:101">
+            <outline text="#13 查询问答图缓存 · backend/core/orchestrator.py:100">
               <outline text="PyCharm Watch agent_type.value, agent_type in self._agent_graphs" />
               <outline text="查看当前进程是否已缓存 qa 图。" />
               <outline text="统一聊天从编排器取图，然后由接口自行调用 astream_events。" />
@@ -83,9 +83,9 @@
             <outline text="#14 首次构图时绑定检查点 · backend/agents/qa/graph.py:130">
               <outline text="PyCharm Watch list(builder.nodes)" />
               <outline text="图里已注册的节点。" />
-              <outline text="仅当需要编译时命中。已缓存时直接跟进统一入口第 427 行。" />
+              <outline text="仅当需要编译时命中。已缓存时直接跟进统一入口第 411 行。" />
             </outline>
-            <outline text="#15 开始迭代图事件 · backend/api/v1/unified_chat.py:427">
+            <outline text="#15 开始迭代图事件 · backend/api/v1/unified_chat.py:411">
               <outline text="断点条件 'event' not in locals()" />
               <outline text="PyCharm Watch config['configurable']['thread_id'], initial_state['course_id']" />
               <outline text="会话键由当前用户与会话 ID 组成，统一入口未指定课程。" />
@@ -128,7 +128,7 @@
             <outline text="#22 按检索置信度分流 · backend/agents/qa/graph.py:44">
               <outline text="PyCharm Watch state['is_high_confidence'], state['confidence']" />
               <outline text="达到 0.75 进入 RAG，低分时再检查联网开关。" />
-              <outline text="外层卡片的 0.85 不参与这里的比较。" />
+              <outline text="这里只比较知识库的检索得分和 0.75 阈值，路由状态不参与判断。" />
             </outline>
             <outline text="#23 高分时查看生成上下文 · backend/agents/qa/nodes.py:505">
               <outline text="PyCharm Watch len(messages), len(windowed), len(llm_messages), len(sources)" />
@@ -137,7 +137,7 @@
             </outline>
           </outline>
           <outline text="06 · 返回文本和来源">
-            <outline text="#24 透传非空回答片段 · backend/api/v1/unified_chat.py:439">
+            <outline text="#24 透传非空回答片段 · backend/api/v1/unified_chat.py:423">
               <outline text="PyCharm Watch node, len(chunk.content)" />
               <outline text="当前生成节点和本次片段长度。" />
               <outline text="一次事件可以包含多个字符。看到首段后可暂时禁用此断点。" />
@@ -152,41 +152,46 @@
               <outline text="检查合并后的条数和已有标志。" />
               <outline text="写库取决于标志，不能仅凭消息总数判断。" />
             </outline>
-            <outline text="#27 推送回答元数据 · backend/api/v1/unified_chat.py:458">
+            <outline text="#27 推送回答元数据 · backend/api/v1/unified_chat.py:442">
               <outline text="PyCharm Watch answer_mode, confidence, sources" />
               <outline text="核对最终模式、分数和实际引用。" />
-              <outline text="若第 453 行产生 error，此处可能跳过。" />
+              <outline text="问答图产出 answer_mode 后才发送 meta。RAG 得分来自检索，问答发生 error 时会跳过此处。" />
             </outline>
-            <outline text="#28 发送结束事件 · backend/api/v1/unified_chat.py:393">
+            <outline text="#28 发送结束事件 · backend/api/v1/unified_chat.py:377">
               <outline text="PyCharm Watch label" />
               <outline text="qa" />
               <outline text="问答子生成器出错后外层也可能发送 done，因此还要检查 error。" />
             </outline>
           </outline>
           <outline text="07 · 回到浏览器核对回答">
-            <outline text="#29 确认收到的事件类型 · frontend/src/views/UnifiedChatView.vue:281">
-              <outline text="浏览器 Watch evt.type" />
-              <outline text="核对 routing_decision、progress、token、meta、done 及可能出现的 error。" />
-              <outline text="第 279 行将 data 行解析为对象。网络数据块和完整事件没有一一对应关系。" />
+            <outline text="#29 读取路由决策事件 · frontend/src/views/UnifiedChatView.vue:260">
+              <outline text="浏览器 Watch [evt.label, evt.execution_mode, evt.fallback_used, evt.reason]" />
+              <outline text="收到 qa、single、false 和判断说明。" />
+              <outline text="在第 260 行只会停到 routing_decision。第 269 行交给流式卡片，流结束后保存到消息。浏览器和后端断点可能交错。" />
             </outline>
-            <outline text="#30 追加回复文本 · frontend/src/views/UnifiedChatView.vue:298">
+            <outline text="#30 确认路由卡片状态 · frontend/src/components/chat/RoutingDecisionCard.vue:61">
+              <outline text="浏览器 Watch [props.decision.fallback_used, props.decision.execution_mode, props.decision.agent_display]" />
+              <outline text="本次路由卡片应显示“识别成功”。" />
+              <outline text="先判断是否降级，再按执行模式选择文案。流式卡片和最终消息共用这个组件，断点可能触发两次。" />
+            </outline>
+            <outline text="#31 追加回复文本 · frontend/src/views/UnifiedChatView.vue:277">
               <outline text="浏览器 Watch evt.content" />
               <outline text="本次事件中的文本。" />
               <outline text="执行当前行后查看 streamingText.value。done 不会再追加文字。" />
             </outline>
-            <outline text="#31 接收来源列表 · frontend/src/views/UnifiedChatView.vue:319">
+            <outline text="#32 接收来源列表 · frontend/src/views/UnifiedChatView.vue:298">
               <outline text="浏览器 Watch [evt.answer_mode, evt.confidence, evt.sources]" />
-              <outline text="与后端第 458 行对应。" />
-              <outline text="该分支只在收到 meta 时进入。" />
+              <outline text="与后端第 442 行对应。" />
+              <outline text="仅在收到 meta 后读取回答模式和来源。RAG 标签显示该事件提供的检索分数。" />
             </outline>
-            <outline text="#32 流结束后保存助手消息 · frontend/src/views/UnifiedChatView.vue:345">
+            <outline text="#33 流结束后保存助手消息 · frontend/src/views/UnifiedChatView.vue:326">
               <outline text="浏览器 Watch [streamingText.value.length, lastSources.value.length]" />
               <outline text="查看完整回复长度和来源数。" />
-              <outline text="reader.read() 结束后才组装最终消息。第 359 行会清空临时文字，检查完整回复要在此之前。" />
+              <outline text="reader.read() 结束后才组装最终消息。第 340 行会清空临时文字，检查完整回复要在此之前。" />
             </outline>
           </outline>
           <outline text="对照练习">
-            <outline text="在第 327 行查看 decision.reason，并在浏览器收到的 routing_decision 中核对。再发“你好”观察哪些步骤会跳过。" />
+            <outline text="在第 310 行核对 decision.label 和 decision.fallback_used，再到浏览器检查 routing_decision 和卡片状态。再发“你好”，确认没有路由卡片。" />
           </outline>
         </outline>
         <outline text="问候 · 规则命中 · /chat">
@@ -194,64 +199,64 @@
           <outline text="在首页打开 AI 助手，输入“你好”并按回车发送。" />
           <outline text="POST /api/v1/chat/stream" />
           <outline text="01 · 发送请求与接收消息">
-            <outline text="#1 从 AI 助手发送 POST 请求 · frontend/src/views/UnifiedChatView.vue:241">
+            <outline text="#1 从 AI 助手发送 POST 请求 · frontend/src/views/UnifiedChatView.vue:219">
               <outline text="浏览器 Watch ({ session_id: sessionId.value, message: text })" />
               <outline text="message 为“你好”，session_id 取自当前登录用户。" />
               <outline text="在浏览器 Sources 中定位该行。回车或点击发送后先停在 fetch 之前，继续执行后在 Network 查看 stream 的 Payload。请求地址由 apiBase 与路径拼接，Authorization 由页面携带。" />
             </outline>
-            <outline text="#2 FastAPI 验证登录身份 · backend/dependencies.py:71">
+            <outline text="#2 FastAPI 验证登录身份 · backend/dependencies.py:69">
               <outline text="PyCharm Watch bool(user_id), role, bool(tenant_id)" />
               <outline text="身份校验成功时可见当前角色和租户是否存在。" />
               <outline text="这是多个接口共用的依赖。只跟本次请求时，等页面加载完成后再启用断点。若返回 401，检查登录状态并重新登录。" />
             </outline>
-            <outline text="#3 接收请求并创建 SSE 响应 · backend/api/v1/unified_chat.py:395">
+            <outline text="#3 接收请求并创建 SSE 响应 · backend/api/v1/unified_chat.py:379">
               <outline text="PyCharm Watch req.message, req.session_id" />
               <outline text="核对“你好”和刚才浏览器发送的会话 ID。" />
-              <outline text="main.py 第 79 行、api/router.py 第 11 行与本文件第 294 行依次注册 /api/v1、/chat、/stream。请求体经校验后才到此处，响应开始迭代时才进入第 317 行。" />
+              <outline text="main.py 第 79 行、api/router.py 第 11 行与本文件第 277 行依次注册 /api/v1、/chat、/stream。请求体经校验后才到此处，响应开始迭代时才进入第 300 行。" />
             </outline>
-            <outline text="#4 进入前置规则判断 · backend/api/v1/unified_chat.py:317">
+            <outline text="#4 进入前置规则判断 · backend/api/v1/unified_chat.py:300">
               <outline text="PyCharm Watch req.message" />
               <outline text="页面提交的完整文本。" />
               <outline text="按 Step Into 进入 _pre_filter。此处每次收到新的统一聊天请求都会经过。" />
             </outline>
           </outline>
           <outline text="02 · 规则匹配与提前返回">
-            <outline text="#5 匹配整句问候词 · backend/api/v1/unified_chat.py:176">
+            <outline text="#5 匹配整句问候词 · backend/api/v1/unified_chat.py:168">
               <outline text="PyCharm Watch t, t_lower, t_lower in _HELLO_KEYWORDS" />
               <outline text="输入“你好”时得到 (“你好”, “你好”, True)。" />
-              <outline text="第 173 行去掉末尾标点。这条分支命中后，第 177 行返回 _REPLY_HELLO。" />
+              <outline text="第 165 行去掉末尾标点。这条分支命中后，第 169 行返回 _REPLY_HELLO。" />
             </outline>
-            <outline text="#6 检查模板是否命中 · backend/api/v1/unified_chat.py:318">
+            <outline text="#6 检查模板是否命中 · backend/api/v1/unified_chat.py:301">
               <outline text="PyCharm Watch pre_reply is not None" />
               <outline text="True" />
-              <outline text="若为 False，执行第 324 行进行模型路由。" />
+              <outline text="若为 False，执行第 307 行进行模型路由。" />
             </outline>
-            <outline text="#7 把模板作为单个 token 发送 · backend/api/v1/unified_chat.py:319">
+            <outline text="#7 把模板作为单个 token 发送 · backend/api/v1/unified_chat.py:302">
               <outline text="PyCharm Watch pre_reply[:32]" />
               <outline text="问候回复以“您好！我是 EduAgent AI 助手。”开头。" />
               <outline text="前端复用 token 处理逻辑，因此只看到一个完整文本事件。" />
             </outline>
-            <outline text="#8 发出 done 并结束生成器 · backend/api/v1/unified_chat.py:320">
+            <outline text="#8 发出 done 并结束生成器 · backend/api/v1/unified_chat.py:303">
               <outline text="PyCharm Watch pre_reply is not None" />
               <outline text="True" />
-              <outline text="下一行直接 return，跳过第 324 行和通用结束事件。" />
+              <outline text="下一行直接 return，跳过第 307 行和通用结束事件。" />
             </outline>
           </outline>
           <outline text="03 · 回到浏览器">
-            <outline text="#9 确认收到的事件类型 · frontend/src/views/UnifiedChatView.vue:281">
+            <outline text="#9 确认收到的事件类型 · frontend/src/views/UnifiedChatView.vue:259">
               <outline text="浏览器 Watch evt.type" />
               <outline text="先收到 token，再收到 done。" />
-              <outline text="第 279 行将 data 行解析为对象。网络数据块和完整事件没有一一对应关系。" />
+              <outline text="第 257 行将 data 行解析为对象。网络数据块和完整事件没有一一对应关系。" />
             </outline>
-            <outline text="#10 追加回复文本 · frontend/src/views/UnifiedChatView.vue:298">
+            <outline text="#10 追加回复文本 · frontend/src/views/UnifiedChatView.vue:277">
               <outline text="浏览器 Watch evt.content" />
               <outline text="本次事件中的文本。" />
               <outline text="执行当前行后查看 streamingText.value。done 不会再追加文字。" />
             </outline>
-            <outline text="#11 流结束后保存助手消息 · frontend/src/views/UnifiedChatView.vue:345">
+            <outline text="#11 流结束后保存助手消息 · frontend/src/views/UnifiedChatView.vue:326">
               <outline text="浏览器 Watch [streamingText.value.length, lastSources.value.length]" />
               <outline text="回复长度大于 0，来源数为 0。" />
-              <outline text="reader.read() 结束后才组装最终消息。第 359 行会清空临时文字，检查完整回复要在此之前。" />
+              <outline text="reader.read() 结束后才组装最终消息。第 340 行会清空临时文字，检查完整回复要在此之前。" />
             </outline>
           </outline>
           <outline text="对照练习">
@@ -263,73 +268,73 @@
           <outline text="在首页打开 AI 助手，分两次发送“介绍一下 Redis”和“怎么用 Redis 做缓存？”。" />
           <outline text="POST /api/v1/chat/stream" />
           <outline text="01 · 发送请求与接收消息">
-            <outline text="#1 从 AI 助手发送 POST 请求 · frontend/src/views/UnifiedChatView.vue:241">
+            <outline text="#1 从 AI 助手发送 POST 请求 · frontend/src/views/UnifiedChatView.vue:219">
               <outline text="浏览器 Watch ({ session_id: sessionId.value, message: text })" />
               <outline text="message 为“介绍一下 Redis”，session_id 取自当前登录用户。" />
               <outline text="在浏览器 Sources 中定位该行。回车或点击发送后先停在 fetch 之前，继续执行后在 Network 查看 stream 的 Payload。请求地址由 apiBase 与路径拼接，Authorization 由页面携带。" />
             </outline>
-            <outline text="#2 FastAPI 验证登录身份 · backend/dependencies.py:71">
+            <outline text="#2 FastAPI 验证登录身份 · backend/dependencies.py:69">
               <outline text="PyCharm Watch bool(user_id), role, bool(tenant_id)" />
               <outline text="身份校验成功时可见当前角色和租户是否存在。" />
               <outline text="这是多个接口共用的依赖。只跟本次请求时，等页面加载完成后再启用断点。若返回 401，检查登录状态并重新登录。" />
             </outline>
-            <outline text="#3 接收请求并创建 SSE 响应 · backend/api/v1/unified_chat.py:395">
+            <outline text="#3 接收请求并创建 SSE 响应 · backend/api/v1/unified_chat.py:379">
               <outline text="PyCharm Watch req.message, req.session_id" />
               <outline text="核对“介绍一下 Redis”和刚才浏览器发送的会话 ID。" />
-              <outline text="main.py 第 79 行、api/router.py 第 11 行与本文件第 294 行依次注册 /api/v1、/chat、/stream。请求体经校验后才到此处，响应开始迭代时才进入第 317 行。" />
+              <outline text="main.py 第 79 行、api/router.py 第 11 行与本文件第 277 行依次注册 /api/v1、/chat、/stream。请求体经校验后才到此处，响应开始迭代时才进入第 300 行。" />
             </outline>
-            <outline text="#4 进入前置规则判断 · backend/api/v1/unified_chat.py:317">
+            <outline text="#4 进入前置规则判断 · backend/api/v1/unified_chat.py:300">
               <outline text="PyCharm Watch req.message" />
               <outline text="页面提交的完整文本。" />
               <outline text="按 Step Into 进入 _pre_filter。此处每次收到新的统一聊天请求都会经过。" />
             </outline>
           </outline>
           <outline text="02 · 规则匹配与提前返回">
-            <outline text="#5 检查身份正则 · backend/api/v1/unified_chat.py:188">
+            <outline text="#5 检查身份正则 · backend/api/v1/unified_chat.py:180">
               <outline text="PyCharm Watch t, bool(_IDENTITY_RE.search(t))" />
               <outline text="“介绍一下 Redis”匹配“介绍一下”，返回身份模板。" />
-              <outline text="观察正则匹配的片段。命中后第 189 行直接返回，本次不会走第 192 行。" />
+              <outline text="观察正则匹配的片段。命中后第 181 行直接返回，本次不会走第 184 行。" />
             </outline>
-            <outline text="#6 另发一条消息检查功能正则 · backend/api/v1/unified_chat.py:192">
+            <outline text="#6 另发一条消息检查功能正则 · backend/api/v1/unified_chat.py:184">
               <outline text="PyCharm Watch t, bool(_CAPABILITY_RE.search(t))" />
               <outline text="“怎么用 Redis 做缓存？”匹配“怎么用”。" />
               <outline text="从浏览器再发第二句。身份规则未命中才会判断功能正则。" />
             </outline>
-            <outline text="#7 检查模板是否命中 · backend/api/v1/unified_chat.py:318">
+            <outline text="#7 检查模板是否命中 · backend/api/v1/unified_chat.py:301">
               <outline text="PyCharm Watch pre_reply is not None" />
               <outline text="True" />
-              <outline text="若为 False，执行第 324 行进行模型路由。" />
+              <outline text="若为 False，执行第 307 行进行模型路由。" />
             </outline>
-            <outline text="#8 把模板作为单个 token 发送 · backend/api/v1/unified_chat.py:319">
+            <outline text="#8 把模板作为单个 token 发送 · backend/api/v1/unified_chat.py:302">
               <outline text="PyCharm Watch pre_reply[:32]" />
               <outline text="按触发的规则返回身份或功能介绍。" />
               <outline text="前端复用 token 处理逻辑，因此只看到一个完整文本事件。" />
             </outline>
-            <outline text="#9 发出 done 并结束生成器 · backend/api/v1/unified_chat.py:320">
+            <outline text="#9 发出 done 并结束生成器 · backend/api/v1/unified_chat.py:303">
               <outline text="PyCharm Watch pre_reply is not None" />
               <outline text="True" />
-              <outline text="下一行直接 return，跳过第 324 行和通用结束事件。" />
+              <outline text="下一行直接 return，跳过第 307 行和通用结束事件。" />
             </outline>
           </outline>
           <outline text="03 · 回到浏览器">
-            <outline text="#10 确认收到的事件类型 · frontend/src/views/UnifiedChatView.vue:281">
+            <outline text="#10 确认收到的事件类型 · frontend/src/views/UnifiedChatView.vue:259">
               <outline text="浏览器 Watch evt.type" />
               <outline text="先收到 token，再收到 done。" />
-              <outline text="第 279 行将 data 行解析为对象。网络数据块和完整事件没有一一对应关系。" />
+              <outline text="第 257 行将 data 行解析为对象。网络数据块和完整事件没有一一对应关系。" />
             </outline>
-            <outline text="#11 追加回复文本 · frontend/src/views/UnifiedChatView.vue:298">
+            <outline text="#11 追加回复文本 · frontend/src/views/UnifiedChatView.vue:277">
               <outline text="浏览器 Watch evt.content" />
               <outline text="本次事件中的文本。" />
               <outline text="执行当前行后查看 streamingText.value。done 不会再追加文字。" />
             </outline>
-            <outline text="#12 流结束后保存助手消息 · frontend/src/views/UnifiedChatView.vue:345">
+            <outline text="#12 流结束后保存助手消息 · frontend/src/views/UnifiedChatView.vue:326">
               <outline text="浏览器 Watch [streamingText.value.length, lastSources.value.length]" />
               <outline text="回复长度大于 0，来源数为 0。" />
-              <outline text="reader.read() 结束后才组装最终消息。第 359 行会清空临时文字，检查完整回复要在此之前。" />
+              <outline text="reader.read() 结束后才组装最终消息。第 340 行会清空临时文字，检查完整回复要在此之前。" />
             </outline>
           </outline>
           <outline text="对照练习">
-            <outline text="改发“Redis 是什么？”并观察第 324 行是否命中。" />
+            <outline text="改发“Redis 是什么？”并观察第 307 行是否命中。" />
           </outline>
         </outline>
         <outline text="简历审查 · resume · /chat">
@@ -337,95 +342,105 @@
           <outline text="在首页打开 AI 助手，发送“帮我看看简历”。" />
           <outline text="POST /api/v1/chat/stream" />
           <outline text="01 · 从浏览器进入 FastAPI">
-            <outline text="#1 从 AI 助手发送 POST 请求 · frontend/src/views/UnifiedChatView.vue:241">
+            <outline text="#1 从 AI 助手发送 POST 请求 · frontend/src/views/UnifiedChatView.vue:219">
               <outline text="浏览器 Watch ({ session_id: sessionId.value, message: text })" />
               <outline text="message 为“帮我看看简历”，session_id 取自当前登录用户。" />
               <outline text="在浏览器 Sources 中定位该行。回车或点击发送后先停在 fetch 之前，继续执行后在 Network 查看 stream 的 Payload。请求地址由 apiBase 与路径拼接，Authorization 由页面携带。" />
             </outline>
-            <outline text="#2 FastAPI 验证登录身份 · backend/dependencies.py:71">
+            <outline text="#2 FastAPI 验证登录身份 · backend/dependencies.py:69">
               <outline text="PyCharm Watch bool(user_id), role, bool(tenant_id)" />
               <outline text="身份校验成功时可见当前角色和租户是否存在。" />
               <outline text="这是多个接口共用的依赖。只跟本次请求时，等页面加载完成后再启用断点。若返回 401，检查登录状态并重新登录。" />
             </outline>
-            <outline text="#3 接收请求并创建 SSE 响应 · backend/api/v1/unified_chat.py:395">
+            <outline text="#3 接收请求并创建 SSE 响应 · backend/api/v1/unified_chat.py:379">
               <outline text="PyCharm Watch req.message, req.session_id" />
               <outline text="核对“帮我看看简历”和刚才浏览器发送的会话 ID。" />
-              <outline text="main.py 第 79 行、api/router.py 第 11 行与本文件第 294 行依次注册 /api/v1、/chat、/stream。请求体经校验后才到此处，响应开始迭代时才进入第 317 行。" />
+              <outline text="main.py 第 79 行、api/router.py 第 11 行与本文件第 277 行依次注册 /api/v1、/chat、/stream。请求体经校验后才到此处，响应开始迭代时才进入第 300 行。" />
             </outline>
-            <outline text="#4 进入前置规则判断 · backend/api/v1/unified_chat.py:317">
+            <outline text="#4 进入前置规则判断 · backend/api/v1/unified_chat.py:300">
               <outline text="PyCharm Watch req.message" />
               <outline text="页面提交的完整文本。" />
               <outline text="按 Step Into 进入 _pre_filter。此处每次收到新的统一聊天请求都会经过。" />
             </outline>
-            <outline text="#5 对比原文与清洗结果 · backend/api/v1/unified_chat.py:176">
+            <outline text="#5 对比原文与清洗结果 · backend/api/v1/unified_chat.py:168">
               <outline text="PyCharm Watch t, t_lower" />
               <outline text="首尾空白、大小写及末尾标点会被处理。" />
               <outline text="问候、感谢和道别需要匹配整句。身份和功能规则在原文中搜索。" />
             </outline>
-            <outline text="#6 检查前置规则的返回值 · backend/api/v1/unified_chat.py:318">
+            <outline text="#6 检查前置规则的返回值 · backend/api/v1/unified_chat.py:301">
               <outline text="PyCharm Watch pre_reply is None" />
               <outline text="为 True 时继续识别意图。" />
-              <outline text="如果返回了模板，转到「规则拦截」跟踪第 319 行。" />
+              <outline text="如果返回了模板，转到「规则拦截」跟踪第 302 行。" />
             </outline>
           </outline>
           <outline text="02 · 检查模型路由">
-            <outline text="#7 把原文交给意图模型 · backend/api/v1/unified_chat.py:324">
+            <outline text="#7 把原文交给意图模型 · backend/api/v1/unified_chat.py:307">
               <outline text="PyCharm Watch req.message" />
               <outline text="保持原始大小写和标点。" />
               <outline text="按 Step Into 进入 _llm_route。" />
             </outline>
-            <outline text="#8 调用意图模型 · backend/api/v1/unified_chat.py:258">
+            <outline text="#8 调用意图模型 · backend/api/v1/unified_chat.py:232">
               <outline text="PyCharm Watch _ROUTE_PROMPT.format(message=message).splitlines()[-1]" />
               <outline text="提示词最后一行包含当前用户消息。" />
-              <outline text="第 257 行取得 intent 模型。本次 await 返回之前，resp 尚未赋值。" />
+              <outline text="第 231 行取得 intent 模型。本次 await 返回之前，resp 尚未赋值。" />
             </outline>
-            <outline text="#9 解析模型的原始返回 · backend/api/v1/unified_chat.py:262">
+            <outline text="#9 解析模型的原始返回 · backend/api/v1/unified_chat.py:236">
               <outline text="PyCharm Watch raw" />
               <outline text="观察是否为含 label 和 reason 的 JSON 文本。" />
-              <outline text="执行 json.loads 后才有 parsed。解析失败时流程转到第 273 行。" />
+              <outline text="执行 json.loads 后才有 parsed。解析失败时流程转到第 252 行。" />
             </outline>
-            <outline text="#10 校验六类意图 · backend/api/v1/unified_chat.py:266">
-              <outline text="PyCharm Watch label, reason, label in _VALID_LABELS" />
-              <outline text="观察标准化后的标签与判断理由。" />
-              <outline text="缺失 label 时默认使用 qa。未注册的字符串会进入第 267 行。" />
+            <outline text="#10 校验六类意图 · backend/api/v1/unified_chat.py:242">
+              <outline text="PyCharm Watch raw_label, label, label in _ROUTES" />
+              <outline text="核对模型原始标签、标准化后的标签以及是否命中路由表。" />
+              <outline text="合法标签选择对应功能。缺失、非字符串、空白或未知的标签都触发降级。" />
             </outline>
-            <outline text="#11 发送路由决策卡片 · backend/api/v1/unified_chat.py:327">
-              <outline text="PyCharm Watch decision.label, decision.execution_mode.value, decision.reason" />
-              <outline text="本路线跟踪 resume 分支。" />
-              <outline text="执行模式和展示的 Agent 类型仅用于说明，实际分支由 label 决定。" />
+            <outline text="#11 发送路由决策卡片 · backend/api/v1/unified_chat.py:310">
+              <outline text="PyCharm Watch decision.label, decision.execution_mode.value, decision.fallback_used, decision.reason" />
+              <outline text="本路线跟踪 resume，执行模式为 single，fallback_used 为 False。" />
+              <outline text="前端依据 fallback_used 和 execution_mode 展示状态。后端依据 label 选择分支。" />
             </outline>
-            <outline text="#12 按标签选择业务分支 · backend/api/v1/unified_chat.py:340">
+            <outline text="#12 按标签选择业务分支 · backend/api/v1/unified_chat.py:324">
               <outline text="PyCharm Watch label" />
               <outline text="resume" />
               <outline text="只有 qa 会在这个请求中运行问答图。" />
             </outline>
           </outline>
           <outline text="03 · 生成专页引导">
-            <outline text="#13 发送专页引导 · backend/api/v1/unified_chat.py:347">
+            <outline text="#13 发送专页引导 · backend/api/v1/unified_chat.py:331">
               <outline text="PyCharm Watch guidance['action_url'], guidance['action_label']" />
               <outline text="/resume 及对应按钮名。" />
-              <outline text="路由模型的实际判断可能不同，先在第 327 行核对 decision.label。点击引导按钮后才进入 /resume。还需要在专页提交表单。" />
+              <outline text="路由模型的实际判断可能不同，先在第 310 行核对 decision.label。点击引导按钮后才进入 /resume。还需要在专页提交表单。" />
             </outline>
-            <outline text="#14 发送结束事件 · backend/api/v1/unified_chat.py:393">
+            <outline text="#14 发送结束事件 · backend/api/v1/unified_chat.py:377">
               <outline text="PyCharm Watch label" />
               <outline text="resume" />
               <outline text="这里结束本次聊天。浏览器收到数据与后端继续生成可能交错。" />
             </outline>
           </outline>
           <outline text="04 · 将结果显示在聊天页">
-            <outline text="#15 读取专页引导事件 · frontend/src/views/UnifiedChatView.vue:302">
+            <outline text="#15 读取路由决策事件 · frontend/src/views/UnifiedChatView.vue:260">
+              <outline text="浏览器 Watch [evt.label, evt.execution_mode, evt.fallback_used, evt.reason]" />
+              <outline text="收到 resume、single、false 和判断说明。" />
+              <outline text="在第 260 行只会停到 routing_decision。第 269 行交给流式卡片，流结束后保存到消息。浏览器和后端断点可能交错。" />
+            </outline>
+            <outline text="#16 确认路由卡片状态 · frontend/src/components/chat/RoutingDecisionCard.vue:61">
+              <outline text="浏览器 Watch [props.decision.fallback_used, props.decision.execution_mode, props.decision.agent_display]" />
+              <outline text="本次路由卡片应显示“识别成功”。" />
+              <outline text="先判断是否降级，再按执行模式选择文案。流式卡片和最终消息共用这个组件，断点可能触发两次。" />
+            </outline>
+            <outline text="#17 读取专页引导事件 · frontend/src/views/UnifiedChatView.vue:281">
               <outline text="浏览器 Watch [evt.message, evt.action_url]" />
               <outline text="引导文字和 /resume 地址。" />
               <outline text="这里先将数据暂存在变量里。退出读取循环后才写入消息数组。" />
             </outline>
-            <outline text="#16 保存专页引导 · frontend/src/views/UnifiedChatView.vue:339">
+            <outline text="#18 保存专页引导 · frontend/src/views/UnifiedChatView.vue:320">
               <outline text="浏览器 Watch pendingGuidance.action_label" />
               <outline text="显示前往专页的按钮。" />
-              <outline text="消息中含有 guidance，点击第 53 行的按钮才会跳转到业务页面。" />
+              <outline text="消息中含有 guidance，点击第 46 行的按钮才会跳转到业务页面。" />
             </outline>
           </outline>
           <outline text="对照练习">
-            <outline text="在第 327 行查看 decision.reason，并在浏览器收到的 routing_decision 中核对。再发“你好”观察哪些步骤会跳过。" />
+            <outline text="在第 310 行核对 decision.label 和 decision.fallback_used，再到浏览器检查 routing_decision 和卡片状态。再发“你好”，确认没有路由卡片。" />
           </outline>
         </outline>
         <outline text="试卷批改 · exam · /chat">
@@ -433,95 +448,105 @@
           <outline text="在首页打开 AI 助手，发送“帮我批改试卷”。" />
           <outline text="POST /api/v1/chat/stream" />
           <outline text="01 · 从浏览器进入 FastAPI">
-            <outline text="#1 从 AI 助手发送 POST 请求 · frontend/src/views/UnifiedChatView.vue:241">
+            <outline text="#1 从 AI 助手发送 POST 请求 · frontend/src/views/UnifiedChatView.vue:219">
               <outline text="浏览器 Watch ({ session_id: sessionId.value, message: text })" />
               <outline text="message 为“帮我批改试卷”，session_id 取自当前登录用户。" />
               <outline text="在浏览器 Sources 中定位该行。回车或点击发送后先停在 fetch 之前，继续执行后在 Network 查看 stream 的 Payload。请求地址由 apiBase 与路径拼接，Authorization 由页面携带。" />
             </outline>
-            <outline text="#2 FastAPI 验证登录身份 · backend/dependencies.py:71">
+            <outline text="#2 FastAPI 验证登录身份 · backend/dependencies.py:69">
               <outline text="PyCharm Watch bool(user_id), role, bool(tenant_id)" />
               <outline text="身份校验成功时可见当前角色和租户是否存在。" />
               <outline text="这是多个接口共用的依赖。只跟本次请求时，等页面加载完成后再启用断点。若返回 401，检查登录状态并重新登录。" />
             </outline>
-            <outline text="#3 接收请求并创建 SSE 响应 · backend/api/v1/unified_chat.py:395">
+            <outline text="#3 接收请求并创建 SSE 响应 · backend/api/v1/unified_chat.py:379">
               <outline text="PyCharm Watch req.message, req.session_id" />
               <outline text="核对“帮我批改试卷”和刚才浏览器发送的会话 ID。" />
-              <outline text="main.py 第 79 行、api/router.py 第 11 行与本文件第 294 行依次注册 /api/v1、/chat、/stream。请求体经校验后才到此处，响应开始迭代时才进入第 317 行。" />
+              <outline text="main.py 第 79 行、api/router.py 第 11 行与本文件第 277 行依次注册 /api/v1、/chat、/stream。请求体经校验后才到此处，响应开始迭代时才进入第 300 行。" />
             </outline>
-            <outline text="#4 进入前置规则判断 · backend/api/v1/unified_chat.py:317">
+            <outline text="#4 进入前置规则判断 · backend/api/v1/unified_chat.py:300">
               <outline text="PyCharm Watch req.message" />
               <outline text="页面提交的完整文本。" />
               <outline text="按 Step Into 进入 _pre_filter。此处每次收到新的统一聊天请求都会经过。" />
             </outline>
-            <outline text="#5 对比原文与清洗结果 · backend/api/v1/unified_chat.py:176">
+            <outline text="#5 对比原文与清洗结果 · backend/api/v1/unified_chat.py:168">
               <outline text="PyCharm Watch t, t_lower" />
               <outline text="首尾空白、大小写及末尾标点会被处理。" />
               <outline text="问候、感谢和道别需要匹配整句。身份和功能规则在原文中搜索。" />
             </outline>
-            <outline text="#6 检查前置规则的返回值 · backend/api/v1/unified_chat.py:318">
+            <outline text="#6 检查前置规则的返回值 · backend/api/v1/unified_chat.py:301">
               <outline text="PyCharm Watch pre_reply is None" />
               <outline text="为 True 时继续识别意图。" />
-              <outline text="如果返回了模板，转到「规则拦截」跟踪第 319 行。" />
+              <outline text="如果返回了模板，转到「规则拦截」跟踪第 302 行。" />
             </outline>
           </outline>
           <outline text="02 · 检查模型路由">
-            <outline text="#7 把原文交给意图模型 · backend/api/v1/unified_chat.py:324">
+            <outline text="#7 把原文交给意图模型 · backend/api/v1/unified_chat.py:307">
               <outline text="PyCharm Watch req.message" />
               <outline text="保持原始大小写和标点。" />
               <outline text="按 Step Into 进入 _llm_route。" />
             </outline>
-            <outline text="#8 调用意图模型 · backend/api/v1/unified_chat.py:258">
+            <outline text="#8 调用意图模型 · backend/api/v1/unified_chat.py:232">
               <outline text="PyCharm Watch _ROUTE_PROMPT.format(message=message).splitlines()[-1]" />
               <outline text="提示词最后一行包含当前用户消息。" />
-              <outline text="第 257 行取得 intent 模型。本次 await 返回之前，resp 尚未赋值。" />
+              <outline text="第 231 行取得 intent 模型。本次 await 返回之前，resp 尚未赋值。" />
             </outline>
-            <outline text="#9 解析模型的原始返回 · backend/api/v1/unified_chat.py:262">
+            <outline text="#9 解析模型的原始返回 · backend/api/v1/unified_chat.py:236">
               <outline text="PyCharm Watch raw" />
               <outline text="观察是否为含 label 和 reason 的 JSON 文本。" />
-              <outline text="执行 json.loads 后才有 parsed。解析失败时流程转到第 273 行。" />
+              <outline text="执行 json.loads 后才有 parsed。解析失败时流程转到第 252 行。" />
             </outline>
-            <outline text="#10 校验六类意图 · backend/api/v1/unified_chat.py:266">
-              <outline text="PyCharm Watch label, reason, label in _VALID_LABELS" />
-              <outline text="观察标准化后的标签与判断理由。" />
-              <outline text="缺失 label 时默认使用 qa。未注册的字符串会进入第 267 行。" />
+            <outline text="#10 校验六类意图 · backend/api/v1/unified_chat.py:242">
+              <outline text="PyCharm Watch raw_label, label, label in _ROUTES" />
+              <outline text="核对模型原始标签、标准化后的标签以及是否命中路由表。" />
+              <outline text="合法标签选择对应功能。缺失、非字符串、空白或未知的标签都触发降级。" />
             </outline>
-            <outline text="#11 发送路由决策卡片 · backend/api/v1/unified_chat.py:327">
-              <outline text="PyCharm Watch decision.label, decision.execution_mode.value, decision.reason" />
-              <outline text="本路线跟踪 exam 分支。" />
-              <outline text="执行模式和展示的 Agent 类型仅用于说明，实际分支由 label 决定。" />
+            <outline text="#11 发送路由决策卡片 · backend/api/v1/unified_chat.py:310">
+              <outline text="PyCharm Watch decision.label, decision.execution_mode.value, decision.fallback_used, decision.reason" />
+              <outline text="本路线跟踪 exam，执行模式为 single，fallback_used 为 False。" />
+              <outline text="前端依据 fallback_used 和 execution_mode 展示状态。后端依据 label 选择分支。" />
             </outline>
-            <outline text="#12 按标签选择业务分支 · backend/api/v1/unified_chat.py:340">
+            <outline text="#12 按标签选择业务分支 · backend/api/v1/unified_chat.py:324">
               <outline text="PyCharm Watch label" />
               <outline text="exam" />
               <outline text="只有 qa 会在这个请求中运行问答图。" />
             </outline>
           </outline>
           <outline text="03 · 生成专页引导">
-            <outline text="#13 发送专页引导 · backend/api/v1/unified_chat.py:347">
+            <outline text="#13 发送专页引导 · backend/api/v1/unified_chat.py:331">
               <outline text="PyCharm Watch guidance['action_url'], guidance['action_label']" />
               <outline text="/exam 及对应按钮名。" />
-              <outline text="路由模型的实际判断可能不同，先在第 327 行核对 decision.label。点击引导按钮后才进入 /exam。还需要在专页提交表单。" />
+              <outline text="路由模型的实际判断可能不同，先在第 310 行核对 decision.label。点击引导按钮后才进入 /exam。还需要在专页提交表单。" />
             </outline>
-            <outline text="#14 发送结束事件 · backend/api/v1/unified_chat.py:393">
+            <outline text="#14 发送结束事件 · backend/api/v1/unified_chat.py:377">
               <outline text="PyCharm Watch label" />
               <outline text="exam" />
               <outline text="这里结束本次聊天。浏览器收到数据与后端继续生成可能交错。" />
             </outline>
           </outline>
           <outline text="04 · 将结果显示在聊天页">
-            <outline text="#15 读取专页引导事件 · frontend/src/views/UnifiedChatView.vue:302">
+            <outline text="#15 读取路由决策事件 · frontend/src/views/UnifiedChatView.vue:260">
+              <outline text="浏览器 Watch [evt.label, evt.execution_mode, evt.fallback_used, evt.reason]" />
+              <outline text="收到 exam、single、false 和判断说明。" />
+              <outline text="在第 260 行只会停到 routing_decision。第 269 行交给流式卡片，流结束后保存到消息。浏览器和后端断点可能交错。" />
+            </outline>
+            <outline text="#16 确认路由卡片状态 · frontend/src/components/chat/RoutingDecisionCard.vue:61">
+              <outline text="浏览器 Watch [props.decision.fallback_used, props.decision.execution_mode, props.decision.agent_display]" />
+              <outline text="本次路由卡片应显示“识别成功”。" />
+              <outline text="先判断是否降级，再按执行模式选择文案。流式卡片和最终消息共用这个组件，断点可能触发两次。" />
+            </outline>
+            <outline text="#17 读取专页引导事件 · frontend/src/views/UnifiedChatView.vue:281">
               <outline text="浏览器 Watch [evt.message, evt.action_url]" />
               <outline text="引导文字和 /exam 地址。" />
               <outline text="这里先将数据暂存在变量里。退出读取循环后才写入消息数组。" />
             </outline>
-            <outline text="#16 保存专页引导 · frontend/src/views/UnifiedChatView.vue:339">
+            <outline text="#18 保存专页引导 · frontend/src/views/UnifiedChatView.vue:320">
               <outline text="浏览器 Watch pendingGuidance.action_label" />
               <outline text="显示前往专页的按钮。" />
-              <outline text="消息中含有 guidance，点击第 53 行的按钮才会跳转到业务页面。" />
+              <outline text="消息中含有 guidance，点击第 46 行的按钮才会跳转到业务页面。" />
             </outline>
           </outline>
           <outline text="对照练习">
-            <outline text="在第 327 行查看 decision.reason，并在浏览器收到的 routing_decision 中核对。再发“你好”观察哪些步骤会跳过。" />
+            <outline text="在第 310 行核对 decision.label 和 decision.fallback_used，再到浏览器检查 routing_decision 和卡片状态。再发“你好”，确认没有路由卡片。" />
           </outline>
         </outline>
         <outline text="模拟面试 · interview · /chat">
@@ -529,95 +554,105 @@
           <outline text="在首页打开 AI 助手，发送“我要模拟面试”。" />
           <outline text="POST /api/v1/chat/stream" />
           <outline text="01 · 从浏览器进入 FastAPI">
-            <outline text="#1 从 AI 助手发送 POST 请求 · frontend/src/views/UnifiedChatView.vue:241">
+            <outline text="#1 从 AI 助手发送 POST 请求 · frontend/src/views/UnifiedChatView.vue:219">
               <outline text="浏览器 Watch ({ session_id: sessionId.value, message: text })" />
               <outline text="message 为“我要模拟面试”，session_id 取自当前登录用户。" />
               <outline text="在浏览器 Sources 中定位该行。回车或点击发送后先停在 fetch 之前，继续执行后在 Network 查看 stream 的 Payload。请求地址由 apiBase 与路径拼接，Authorization 由页面携带。" />
             </outline>
-            <outline text="#2 FastAPI 验证登录身份 · backend/dependencies.py:71">
+            <outline text="#2 FastAPI 验证登录身份 · backend/dependencies.py:69">
               <outline text="PyCharm Watch bool(user_id), role, bool(tenant_id)" />
               <outline text="身份校验成功时可见当前角色和租户是否存在。" />
               <outline text="这是多个接口共用的依赖。只跟本次请求时，等页面加载完成后再启用断点。若返回 401，检查登录状态并重新登录。" />
             </outline>
-            <outline text="#3 接收请求并创建 SSE 响应 · backend/api/v1/unified_chat.py:395">
+            <outline text="#3 接收请求并创建 SSE 响应 · backend/api/v1/unified_chat.py:379">
               <outline text="PyCharm Watch req.message, req.session_id" />
               <outline text="核对“我要模拟面试”和刚才浏览器发送的会话 ID。" />
-              <outline text="main.py 第 79 行、api/router.py 第 11 行与本文件第 294 行依次注册 /api/v1、/chat、/stream。请求体经校验后才到此处，响应开始迭代时才进入第 317 行。" />
+              <outline text="main.py 第 79 行、api/router.py 第 11 行与本文件第 277 行依次注册 /api/v1、/chat、/stream。请求体经校验后才到此处，响应开始迭代时才进入第 300 行。" />
             </outline>
-            <outline text="#4 进入前置规则判断 · backend/api/v1/unified_chat.py:317">
+            <outline text="#4 进入前置规则判断 · backend/api/v1/unified_chat.py:300">
               <outline text="PyCharm Watch req.message" />
               <outline text="页面提交的完整文本。" />
               <outline text="按 Step Into 进入 _pre_filter。此处每次收到新的统一聊天请求都会经过。" />
             </outline>
-            <outline text="#5 对比原文与清洗结果 · backend/api/v1/unified_chat.py:176">
+            <outline text="#5 对比原文与清洗结果 · backend/api/v1/unified_chat.py:168">
               <outline text="PyCharm Watch t, t_lower" />
               <outline text="首尾空白、大小写及末尾标点会被处理。" />
               <outline text="问候、感谢和道别需要匹配整句。身份和功能规则在原文中搜索。" />
             </outline>
-            <outline text="#6 检查前置规则的返回值 · backend/api/v1/unified_chat.py:318">
+            <outline text="#6 检查前置规则的返回值 · backend/api/v1/unified_chat.py:301">
               <outline text="PyCharm Watch pre_reply is None" />
               <outline text="为 True 时继续识别意图。" />
-              <outline text="如果返回了模板，转到「规则拦截」跟踪第 319 行。" />
+              <outline text="如果返回了模板，转到「规则拦截」跟踪第 302 行。" />
             </outline>
           </outline>
           <outline text="02 · 检查模型路由">
-            <outline text="#7 把原文交给意图模型 · backend/api/v1/unified_chat.py:324">
+            <outline text="#7 把原文交给意图模型 · backend/api/v1/unified_chat.py:307">
               <outline text="PyCharm Watch req.message" />
               <outline text="保持原始大小写和标点。" />
               <outline text="按 Step Into 进入 _llm_route。" />
             </outline>
-            <outline text="#8 调用意图模型 · backend/api/v1/unified_chat.py:258">
+            <outline text="#8 调用意图模型 · backend/api/v1/unified_chat.py:232">
               <outline text="PyCharm Watch _ROUTE_PROMPT.format(message=message).splitlines()[-1]" />
               <outline text="提示词最后一行包含当前用户消息。" />
-              <outline text="第 257 行取得 intent 模型。本次 await 返回之前，resp 尚未赋值。" />
+              <outline text="第 231 行取得 intent 模型。本次 await 返回之前，resp 尚未赋值。" />
             </outline>
-            <outline text="#9 解析模型的原始返回 · backend/api/v1/unified_chat.py:262">
+            <outline text="#9 解析模型的原始返回 · backend/api/v1/unified_chat.py:236">
               <outline text="PyCharm Watch raw" />
               <outline text="观察是否为含 label 和 reason 的 JSON 文本。" />
-              <outline text="执行 json.loads 后才有 parsed。解析失败时流程转到第 273 行。" />
+              <outline text="执行 json.loads 后才有 parsed。解析失败时流程转到第 252 行。" />
             </outline>
-            <outline text="#10 校验六类意图 · backend/api/v1/unified_chat.py:266">
-              <outline text="PyCharm Watch label, reason, label in _VALID_LABELS" />
-              <outline text="观察标准化后的标签与判断理由。" />
-              <outline text="缺失 label 时默认使用 qa。未注册的字符串会进入第 267 行。" />
+            <outline text="#10 校验六类意图 · backend/api/v1/unified_chat.py:242">
+              <outline text="PyCharm Watch raw_label, label, label in _ROUTES" />
+              <outline text="核对模型原始标签、标准化后的标签以及是否命中路由表。" />
+              <outline text="合法标签选择对应功能。缺失、非字符串、空白或未知的标签都触发降级。" />
             </outline>
-            <outline text="#11 发送路由决策卡片 · backend/api/v1/unified_chat.py:327">
-              <outline text="PyCharm Watch decision.label, decision.execution_mode.value, decision.reason" />
-              <outline text="本路线跟踪 interview 分支。" />
-              <outline text="执行模式和展示的 Agent 类型仅用于说明，实际分支由 label 决定。" />
+            <outline text="#11 发送路由决策卡片 · backend/api/v1/unified_chat.py:310">
+              <outline text="PyCharm Watch decision.label, decision.execution_mode.value, decision.fallback_used, decision.reason" />
+              <outline text="本路线跟踪 interview，执行模式为 single，fallback_used 为 False。" />
+              <outline text="前端依据 fallback_used 和 execution_mode 展示状态。后端依据 label 选择分支。" />
             </outline>
-            <outline text="#12 按标签选择业务分支 · backend/api/v1/unified_chat.py:340">
+            <outline text="#12 按标签选择业务分支 · backend/api/v1/unified_chat.py:324">
               <outline text="PyCharm Watch label" />
               <outline text="interview" />
               <outline text="只有 qa 会在这个请求中运行问答图。" />
             </outline>
           </outline>
           <outline text="03 · 生成专页引导">
-            <outline text="#13 发送专页引导 · backend/api/v1/unified_chat.py:347">
+            <outline text="#13 发送专页引导 · backend/api/v1/unified_chat.py:331">
               <outline text="PyCharm Watch guidance['action_url'], guidance['action_label']" />
               <outline text="/interview 及对应按钮名。" />
-              <outline text="路由模型的实际判断可能不同，先在第 327 行核对 decision.label。点击引导按钮后才进入 /interview。还需要在专页提交表单。" />
+              <outline text="路由模型的实际判断可能不同，先在第 310 行核对 decision.label。点击引导按钮后才进入 /interview。还需要在专页提交表单。" />
             </outline>
-            <outline text="#14 发送结束事件 · backend/api/v1/unified_chat.py:393">
+            <outline text="#14 发送结束事件 · backend/api/v1/unified_chat.py:377">
               <outline text="PyCharm Watch label" />
               <outline text="interview" />
               <outline text="这里结束本次聊天。浏览器收到数据与后端继续生成可能交错。" />
             </outline>
           </outline>
           <outline text="04 · 将结果显示在聊天页">
-            <outline text="#15 读取专页引导事件 · frontend/src/views/UnifiedChatView.vue:302">
+            <outline text="#15 读取路由决策事件 · frontend/src/views/UnifiedChatView.vue:260">
+              <outline text="浏览器 Watch [evt.label, evt.execution_mode, evt.fallback_used, evt.reason]" />
+              <outline text="收到 interview、single、false 和判断说明。" />
+              <outline text="在第 260 行只会停到 routing_decision。第 269 行交给流式卡片，流结束后保存到消息。浏览器和后端断点可能交错。" />
+            </outline>
+            <outline text="#16 确认路由卡片状态 · frontend/src/components/chat/RoutingDecisionCard.vue:61">
+              <outline text="浏览器 Watch [props.decision.fallback_used, props.decision.execution_mode, props.decision.agent_display]" />
+              <outline text="本次路由卡片应显示“识别成功”。" />
+              <outline text="先判断是否降级，再按执行模式选择文案。流式卡片和最终消息共用这个组件，断点可能触发两次。" />
+            </outline>
+            <outline text="#17 读取专页引导事件 · frontend/src/views/UnifiedChatView.vue:281">
               <outline text="浏览器 Watch [evt.message, evt.action_url]" />
               <outline text="引导文字和 /interview 地址。" />
               <outline text="这里先将数据暂存在变量里。退出读取循环后才写入消息数组。" />
             </outline>
-            <outline text="#16 保存专页引导 · frontend/src/views/UnifiedChatView.vue:339">
+            <outline text="#18 保存专页引导 · frontend/src/views/UnifiedChatView.vue:320">
               <outline text="浏览器 Watch pendingGuidance.action_label" />
               <outline text="显示前往专页的按钮。" />
-              <outline text="消息中含有 guidance，点击第 53 行的按钮才会跳转到业务页面。" />
+              <outline text="消息中含有 guidance，点击第 46 行的按钮才会跳转到业务页面。" />
             </outline>
           </outline>
           <outline text="对照练习">
-            <outline text="在第 327 行查看 decision.reason，并在浏览器收到的 routing_decision 中核对。再发“你好”观察哪些步骤会跳过。" />
+            <outline text="在第 310 行核对 decision.label 和 decision.fallback_used，再到浏览器检查 routing_decision 和卡片状态。再发“你好”，确认没有路由卡片。" />
           </outline>
         </outline>
         <outline text="求职计划 · multi_agent · /chat">
@@ -625,95 +660,105 @@
           <outline text="在首页打开 AI 助手，发送“先改简历，再练面试”。" />
           <outline text="POST /api/v1/chat/stream" />
           <outline text="01 · 从浏览器进入 FastAPI">
-            <outline text="#1 从 AI 助手发送 POST 请求 · frontend/src/views/UnifiedChatView.vue:241">
+            <outline text="#1 从 AI 助手发送 POST 请求 · frontend/src/views/UnifiedChatView.vue:219">
               <outline text="浏览器 Watch ({ session_id: sessionId.value, message: text })" />
               <outline text="message 为“先改简历，再练面试”，session_id 取自当前登录用户。" />
               <outline text="在浏览器 Sources 中定位该行。回车或点击发送后先停在 fetch 之前，继续执行后在 Network 查看 stream 的 Payload。请求地址由 apiBase 与路径拼接，Authorization 由页面携带。" />
             </outline>
-            <outline text="#2 FastAPI 验证登录身份 · backend/dependencies.py:71">
+            <outline text="#2 FastAPI 验证登录身份 · backend/dependencies.py:69">
               <outline text="PyCharm Watch bool(user_id), role, bool(tenant_id)" />
               <outline text="身份校验成功时可见当前角色和租户是否存在。" />
               <outline text="这是多个接口共用的依赖。只跟本次请求时，等页面加载完成后再启用断点。若返回 401，检查登录状态并重新登录。" />
             </outline>
-            <outline text="#3 接收请求并创建 SSE 响应 · backend/api/v1/unified_chat.py:395">
+            <outline text="#3 接收请求并创建 SSE 响应 · backend/api/v1/unified_chat.py:379">
               <outline text="PyCharm Watch req.message, req.session_id" />
               <outline text="核对“先改简历，再练面试”和刚才浏览器发送的会话 ID。" />
-              <outline text="main.py 第 79 行、api/router.py 第 11 行与本文件第 294 行依次注册 /api/v1、/chat、/stream。请求体经校验后才到此处，响应开始迭代时才进入第 317 行。" />
+              <outline text="main.py 第 79 行、api/router.py 第 11 行与本文件第 277 行依次注册 /api/v1、/chat、/stream。请求体经校验后才到此处，响应开始迭代时才进入第 300 行。" />
             </outline>
-            <outline text="#4 进入前置规则判断 · backend/api/v1/unified_chat.py:317">
+            <outline text="#4 进入前置规则判断 · backend/api/v1/unified_chat.py:300">
               <outline text="PyCharm Watch req.message" />
               <outline text="页面提交的完整文本。" />
               <outline text="按 Step Into 进入 _pre_filter。此处每次收到新的统一聊天请求都会经过。" />
             </outline>
-            <outline text="#5 对比原文与清洗结果 · backend/api/v1/unified_chat.py:176">
+            <outline text="#5 对比原文与清洗结果 · backend/api/v1/unified_chat.py:168">
               <outline text="PyCharm Watch t, t_lower" />
               <outline text="首尾空白、大小写及末尾标点会被处理。" />
               <outline text="问候、感谢和道别需要匹配整句。身份和功能规则在原文中搜索。" />
             </outline>
-            <outline text="#6 检查前置规则的返回值 · backend/api/v1/unified_chat.py:318">
+            <outline text="#6 检查前置规则的返回值 · backend/api/v1/unified_chat.py:301">
               <outline text="PyCharm Watch pre_reply is None" />
               <outline text="为 True 时继续识别意图。" />
-              <outline text="如果返回了模板，转到「规则拦截」跟踪第 319 行。" />
+              <outline text="如果返回了模板，转到「规则拦截」跟踪第 302 行。" />
             </outline>
           </outline>
           <outline text="02 · 检查模型路由">
-            <outline text="#7 把原文交给意图模型 · backend/api/v1/unified_chat.py:324">
+            <outline text="#7 把原文交给意图模型 · backend/api/v1/unified_chat.py:307">
               <outline text="PyCharm Watch req.message" />
               <outline text="保持原始大小写和标点。" />
               <outline text="按 Step Into 进入 _llm_route。" />
             </outline>
-            <outline text="#8 调用意图模型 · backend/api/v1/unified_chat.py:258">
+            <outline text="#8 调用意图模型 · backend/api/v1/unified_chat.py:232">
               <outline text="PyCharm Watch _ROUTE_PROMPT.format(message=message).splitlines()[-1]" />
               <outline text="提示词最后一行包含当前用户消息。" />
-              <outline text="第 257 行取得 intent 模型。本次 await 返回之前，resp 尚未赋值。" />
+              <outline text="第 231 行取得 intent 模型。本次 await 返回之前，resp 尚未赋值。" />
             </outline>
-            <outline text="#9 解析模型的原始返回 · backend/api/v1/unified_chat.py:262">
+            <outline text="#9 解析模型的原始返回 · backend/api/v1/unified_chat.py:236">
               <outline text="PyCharm Watch raw" />
               <outline text="观察是否为含 label 和 reason 的 JSON 文本。" />
-              <outline text="执行 json.loads 后才有 parsed。解析失败时流程转到第 273 行。" />
+              <outline text="执行 json.loads 后才有 parsed。解析失败时流程转到第 252 行。" />
             </outline>
-            <outline text="#10 校验六类意图 · backend/api/v1/unified_chat.py:266">
-              <outline text="PyCharm Watch label, reason, label in _VALID_LABELS" />
-              <outline text="观察标准化后的标签与判断理由。" />
-              <outline text="缺失 label 时默认使用 qa。未注册的字符串会进入第 267 行。" />
+            <outline text="#10 校验六类意图 · backend/api/v1/unified_chat.py:242">
+              <outline text="PyCharm Watch raw_label, label, label in _ROUTES" />
+              <outline text="核对模型原始标签、标准化后的标签以及是否命中路由表。" />
+              <outline text="合法标签选择对应功能。缺失、非字符串、空白或未知的标签都触发降级。" />
             </outline>
-            <outline text="#11 发送路由决策卡片 · backend/api/v1/unified_chat.py:327">
-              <outline text="PyCharm Watch decision.label, decision.execution_mode.value, decision.reason" />
-              <outline text="本路线跟踪 multi_agent 分支。" />
-              <outline text="执行模式和展示的 Agent 类型仅用于说明，实际分支由 label 决定。" />
+            <outline text="#11 发送路由决策卡片 · backend/api/v1/unified_chat.py:310">
+              <outline text="PyCharm Watch decision.label, decision.execution_mode.value, decision.fallback_used, decision.reason" />
+              <outline text="本路线跟踪 multi_agent，执行模式为 pipeline，fallback_used 为 False。" />
+              <outline text="前端依据 fallback_used 和 execution_mode 展示状态。后端依据 label 选择分支。计划和澄清没有单一目标，agent_type 为 null。" />
             </outline>
-            <outline text="#12 按标签选择业务分支 · backend/api/v1/unified_chat.py:340">
+            <outline text="#12 按标签选择业务分支 · backend/api/v1/unified_chat.py:324">
               <outline text="PyCharm Watch label" />
               <outline text="multi_agent" />
               <outline text="只有 qa 会在这个请求中运行问答图。" />
             </outline>
           </outline>
           <outline text="03 · 生成求职计划">
-            <outline text="#13 发送求职计划 · backend/api/v1/unified_chat.py:356">
+            <outline text="#13 发送求职计划 · backend/api/v1/unified_chat.py:340">
               <outline text="PyCharm Watch label" />
               <outline text="multi_agent" />
-              <outline text="路由模型的实际判断可能不同，先在第 327 行核对 decision.label。计划卡只提供页面入口。两个业务请求都需要你在专页提交。" />
+              <outline text="路由模型的实际判断可能不同，先在第 310 行核对 decision.label。计划卡只提供页面入口。两个业务请求都需要你在专页提交。" />
             </outline>
-            <outline text="#14 发送结束事件 · backend/api/v1/unified_chat.py:393">
+            <outline text="#14 发送结束事件 · backend/api/v1/unified_chat.py:377">
               <outline text="PyCharm Watch label" />
               <outline text="multi_agent" />
               <outline text="这里结束本次聊天。浏览器收到数据与后端继续生成可能交错。" />
             </outline>
           </outline>
           <outline text="04 · 将结果显示在聊天页">
-            <outline text="#15 读取求职计划事件 · frontend/src/views/UnifiedChatView.vue:309">
+            <outline text="#15 读取路由决策事件 · frontend/src/views/UnifiedChatView.vue:260">
+              <outline text="浏览器 Watch [evt.label, evt.execution_mode, evt.fallback_used, evt.reason]" />
+              <outline text="收到 multi_agent、pipeline、false 和判断说明。" />
+              <outline text="在第 260 行只会停到 routing_decision。第 269 行交给流式卡片，流结束后保存到消息。浏览器和后端断点可能交错。" />
+            </outline>
+            <outline text="#16 确认路由卡片状态 · frontend/src/components/chat/RoutingDecisionCard.vue:61">
+              <outline text="浏览器 Watch [props.decision.fallback_used, props.decision.execution_mode, props.decision.agent_display]" />
+              <outline text="本次路由卡片应显示“多 Agent 协同”。" />
+              <outline text="先判断是否降级，再按执行模式选择文案。流式卡片和最终消息共用这个组件，断点可能触发两次。" />
+            </outline>
+            <outline text="#17 读取求职计划事件 · frontend/src/views/UnifiedChatView.vue:288">
               <outline text="浏览器 Watch evt.steps.map(s =&gt; s.action_url)" />
               <outline text="/resume 与 /interview 两个入口。" />
               <outline text="这里先将数据暂存在变量里。退出读取循环后才写入消息数组。" />
             </outline>
-            <outline text="#16 保存求职计划 · frontend/src/views/UnifiedChatView.vue:332">
+            <outline text="#18 保存求职计划 · frontend/src/views/UnifiedChatView.vue:313">
               <outline text="浏览器 Watch pendingPipelinePlan.steps.length" />
               <outline text="2" />
               <outline text="计划卡渲染后点击第 43 行的按钮才会跳转。" />
             </outline>
           </outline>
           <outline text="对照练习">
-            <outline text="在第 327 行查看 decision.reason，并在浏览器收到的 routing_decision 中核对。再发“你好”观察哪些步骤会跳过。" />
+            <outline text="在第 310 行核对 decision.label 和 decision.fallback_used，再到浏览器检查 routing_decision 和卡片状态。再发“你好”，确认没有路由卡片。" />
           </outline>
         </outline>
         <outline text="追问澄清 · clarify · /chat">
@@ -721,95 +766,105 @@
           <outline text="在首页打开 AI 助手，发送“帮我弄一下”。" />
           <outline text="POST /api/v1/chat/stream" />
           <outline text="01 · 从浏览器进入 FastAPI">
-            <outline text="#1 从 AI 助手发送 POST 请求 · frontend/src/views/UnifiedChatView.vue:241">
+            <outline text="#1 从 AI 助手发送 POST 请求 · frontend/src/views/UnifiedChatView.vue:219">
               <outline text="浏览器 Watch ({ session_id: sessionId.value, message: text })" />
               <outline text="message 为“帮我弄一下”，session_id 取自当前登录用户。" />
               <outline text="在浏览器 Sources 中定位该行。回车或点击发送后先停在 fetch 之前，继续执行后在 Network 查看 stream 的 Payload。请求地址由 apiBase 与路径拼接，Authorization 由页面携带。" />
             </outline>
-            <outline text="#2 FastAPI 验证登录身份 · backend/dependencies.py:71">
+            <outline text="#2 FastAPI 验证登录身份 · backend/dependencies.py:69">
               <outline text="PyCharm Watch bool(user_id), role, bool(tenant_id)" />
               <outline text="身份校验成功时可见当前角色和租户是否存在。" />
               <outline text="这是多个接口共用的依赖。只跟本次请求时，等页面加载完成后再启用断点。若返回 401，检查登录状态并重新登录。" />
             </outline>
-            <outline text="#3 接收请求并创建 SSE 响应 · backend/api/v1/unified_chat.py:395">
+            <outline text="#3 接收请求并创建 SSE 响应 · backend/api/v1/unified_chat.py:379">
               <outline text="PyCharm Watch req.message, req.session_id" />
               <outline text="核对“帮我弄一下”和刚才浏览器发送的会话 ID。" />
-              <outline text="main.py 第 79 行、api/router.py 第 11 行与本文件第 294 行依次注册 /api/v1、/chat、/stream。请求体经校验后才到此处，响应开始迭代时才进入第 317 行。" />
+              <outline text="main.py 第 79 行、api/router.py 第 11 行与本文件第 277 行依次注册 /api/v1、/chat、/stream。请求体经校验后才到此处，响应开始迭代时才进入第 300 行。" />
             </outline>
-            <outline text="#4 进入前置规则判断 · backend/api/v1/unified_chat.py:317">
+            <outline text="#4 进入前置规则判断 · backend/api/v1/unified_chat.py:300">
               <outline text="PyCharm Watch req.message" />
               <outline text="页面提交的完整文本。" />
               <outline text="按 Step Into 进入 _pre_filter。此处每次收到新的统一聊天请求都会经过。" />
             </outline>
-            <outline text="#5 对比原文与清洗结果 · backend/api/v1/unified_chat.py:176">
+            <outline text="#5 对比原文与清洗结果 · backend/api/v1/unified_chat.py:168">
               <outline text="PyCharm Watch t, t_lower" />
               <outline text="首尾空白、大小写及末尾标点会被处理。" />
               <outline text="问候、感谢和道别需要匹配整句。身份和功能规则在原文中搜索。" />
             </outline>
-            <outline text="#6 检查前置规则的返回值 · backend/api/v1/unified_chat.py:318">
+            <outline text="#6 检查前置规则的返回值 · backend/api/v1/unified_chat.py:301">
               <outline text="PyCharm Watch pre_reply is None" />
               <outline text="为 True 时继续识别意图。" />
-              <outline text="如果返回了模板，转到「规则拦截」跟踪第 319 行。" />
+              <outline text="如果返回了模板，转到「规则拦截」跟踪第 302 行。" />
             </outline>
           </outline>
           <outline text="02 · 检查模型路由">
-            <outline text="#7 把原文交给意图模型 · backend/api/v1/unified_chat.py:324">
+            <outline text="#7 把原文交给意图模型 · backend/api/v1/unified_chat.py:307">
               <outline text="PyCharm Watch req.message" />
               <outline text="保持原始大小写和标点。" />
               <outline text="按 Step Into 进入 _llm_route。" />
             </outline>
-            <outline text="#8 调用意图模型 · backend/api/v1/unified_chat.py:258">
+            <outline text="#8 调用意图模型 · backend/api/v1/unified_chat.py:232">
               <outline text="PyCharm Watch _ROUTE_PROMPT.format(message=message).splitlines()[-1]" />
               <outline text="提示词最后一行包含当前用户消息。" />
-              <outline text="第 257 行取得 intent 模型。本次 await 返回之前，resp 尚未赋值。" />
+              <outline text="第 231 行取得 intent 模型。本次 await 返回之前，resp 尚未赋值。" />
             </outline>
-            <outline text="#9 解析模型的原始返回 · backend/api/v1/unified_chat.py:262">
+            <outline text="#9 解析模型的原始返回 · backend/api/v1/unified_chat.py:236">
               <outline text="PyCharm Watch raw" />
               <outline text="观察是否为含 label 和 reason 的 JSON 文本。" />
-              <outline text="执行 json.loads 后才有 parsed。解析失败时流程转到第 273 行。" />
+              <outline text="执行 json.loads 后才有 parsed。解析失败时流程转到第 252 行。" />
             </outline>
-            <outline text="#10 校验六类意图 · backend/api/v1/unified_chat.py:266">
-              <outline text="PyCharm Watch label, reason, label in _VALID_LABELS" />
-              <outline text="观察标准化后的标签与判断理由。" />
-              <outline text="缺失 label 时默认使用 qa。未注册的字符串会进入第 267 行。" />
+            <outline text="#10 校验六类意图 · backend/api/v1/unified_chat.py:242">
+              <outline text="PyCharm Watch raw_label, label, label in _ROUTES" />
+              <outline text="核对模型原始标签、标准化后的标签以及是否命中路由表。" />
+              <outline text="合法标签选择对应功能。缺失、非字符串、空白或未知的标签都触发降级。" />
             </outline>
-            <outline text="#11 发送路由决策卡片 · backend/api/v1/unified_chat.py:327">
-              <outline text="PyCharm Watch decision.label, decision.execution_mode.value, decision.reason" />
-              <outline text="本路线跟踪 clarify 分支。" />
-              <outline text="执行模式和展示的 Agent 类型仅用于说明，实际分支由 label 决定。" />
+            <outline text="#11 发送路由决策卡片 · backend/api/v1/unified_chat.py:310">
+              <outline text="PyCharm Watch decision.label, decision.execution_mode.value, decision.fallback_used, decision.reason" />
+              <outline text="本路线跟踪 clarify，执行模式为 clarify，fallback_used 为 False。" />
+              <outline text="前端依据 fallback_used 和 execution_mode 展示状态。后端依据 label 选择分支。计划和澄清没有单一目标，agent_type 为 null。" />
             </outline>
-            <outline text="#12 按标签选择业务分支 · backend/api/v1/unified_chat.py:340">
+            <outline text="#12 按标签选择业务分支 · backend/api/v1/unified_chat.py:324">
               <outline text="PyCharm Watch label" />
               <outline text="clarify" />
               <outline text="只有 qa 会在这个请求中运行问答图。" />
             </outline>
           </outline>
           <outline text="03 · 生成澄清提示">
-            <outline text="#13 发送澄清提示 · backend/api/v1/unified_chat.py:385">
+            <outline text="#13 发送澄清提示 · backend/api/v1/unified_chat.py:369">
               <outline text="PyCharm Watch label" />
               <outline text="clarify" />
-              <outline text="路由模型的实际判断可能不同，先在第 327 行核对 decision.label。追问没有跳转按钮，补充信息会发起新的 POST 请求。" />
+              <outline text="路由模型的实际判断可能不同，先在第 310 行核对 decision.label。追问没有跳转按钮，补充信息会发起新的 POST 请求。" />
             </outline>
-            <outline text="#14 发送结束事件 · backend/api/v1/unified_chat.py:393">
+            <outline text="#14 发送结束事件 · backend/api/v1/unified_chat.py:377">
               <outline text="PyCharm Watch label" />
               <outline text="clarify" />
               <outline text="这里结束本次聊天。浏览器收到数据与后端继续生成可能交错。" />
             </outline>
           </outline>
           <outline text="04 · 将结果显示在聊天页">
-            <outline text="#15 读取澄清提示事件 · frontend/src/views/UnifiedChatView.vue:302">
+            <outline text="#15 读取路由决策事件 · frontend/src/views/UnifiedChatView.vue:260">
+              <outline text="浏览器 Watch [evt.label, evt.execution_mode, evt.fallback_used, evt.reason]" />
+              <outline text="收到 clarify、clarify、false 和判断说明。" />
+              <outline text="在第 260 行只会停到 routing_decision。第 269 行交给流式卡片，流结束后保存到消息。浏览器和后端断点可能交错。" />
+            </outline>
+            <outline text="#16 确认路由卡片状态 · frontend/src/components/chat/RoutingDecisionCard.vue:61">
+              <outline text="浏览器 Watch [props.decision.fallback_used, props.decision.execution_mode, props.decision.agent_display]" />
+              <outline text="本次路由卡片应显示“需要澄清”。" />
+              <outline text="先判断是否降级，再按执行模式选择文案。流式卡片和最终消息共用这个组件，断点可能触发两次。" />
+            </outline>
+            <outline text="#17 读取澄清提示事件 · frontend/src/views/UnifiedChatView.vue:281">
               <outline text="浏览器 Watch [evt.message, evt.action_url]" />
               <outline text="提示文字和空地址。" />
               <outline text="这里先将数据暂存在变量里。退出读取循环后才写入消息数组。" />
             </outline>
-            <outline text="#16 保存澄清提示 · frontend/src/views/UnifiedChatView.vue:339">
+            <outline text="#18 保存澄清提示 · frontend/src/views/UnifiedChatView.vue:320">
               <outline text="浏览器 Watch pendingGuidance.action_label" />
               <outline text="空字符串" />
-              <outline text="第 50 行判断按钮文案是否为空。用户可以继续补充问题。" />
+              <outline text="第 43 行判断按钮文案是否为空。用户可以继续补充问题。" />
             </outline>
           </outline>
           <outline text="对照练习">
-            <outline text="在第 327 行查看 decision.reason，并在浏览器收到的 routing_decision 中核对。再发“你好”观察哪些步骤会跳过。" />
+            <outline text="在第 310 行核对 decision.label 和 decision.fallback_used，再到浏览器检查 routing_decision 和卡片状态。再发“你好”，确认没有路由卡片。" />
           </outline>
         </outline>
         <outline text="解析异常 · 路由降级 · /chat">
@@ -817,76 +872,76 @@
           <outline text="在首页打开 AI 助手，发送“Redis 是什么？”。仅在模型输出无法解析为 JSON 时跟进此分支。" />
           <outline text="POST /api/v1/chat/stream" />
           <outline text="01 · 从浏览器进入 FastAPI">
-            <outline text="#1 从 AI 助手发送 POST 请求 · frontend/src/views/UnifiedChatView.vue:241">
+            <outline text="#1 从 AI 助手发送 POST 请求 · frontend/src/views/UnifiedChatView.vue:219">
               <outline text="浏览器 Watch ({ session_id: sessionId.value, message: text })" />
               <outline text="message 为“Redis 是什么？”，session_id 取自当前登录用户。" />
               <outline text="在浏览器 Sources 中定位该行。回车或点击发送后先停在 fetch 之前，继续执行后在 Network 查看 stream 的 Payload。请求地址由 apiBase 与路径拼接，Authorization 由页面携带。" />
             </outline>
-            <outline text="#2 FastAPI 验证登录身份 · backend/dependencies.py:71">
+            <outline text="#2 FastAPI 验证登录身份 · backend/dependencies.py:69">
               <outline text="PyCharm Watch bool(user_id), role, bool(tenant_id)" />
               <outline text="身份校验成功时可见当前角色和租户是否存在。" />
               <outline text="这是多个接口共用的依赖。只跟本次请求时，等页面加载完成后再启用断点。若返回 401，检查登录状态并重新登录。" />
             </outline>
-            <outline text="#3 接收请求并创建 SSE 响应 · backend/api/v1/unified_chat.py:395">
+            <outline text="#3 接收请求并创建 SSE 响应 · backend/api/v1/unified_chat.py:379">
               <outline text="PyCharm Watch req.message, req.session_id" />
               <outline text="核对“Redis 是什么？”和刚才浏览器发送的会话 ID。" />
-              <outline text="main.py 第 79 行、api/router.py 第 11 行与本文件第 294 行依次注册 /api/v1、/chat、/stream。请求体经校验后才到此处，响应开始迭代时才进入第 317 行。" />
+              <outline text="main.py 第 79 行、api/router.py 第 11 行与本文件第 277 行依次注册 /api/v1、/chat、/stream。请求体经校验后才到此处，响应开始迭代时才进入第 300 行。" />
             </outline>
-            <outline text="#4 进入前置规则判断 · backend/api/v1/unified_chat.py:317">
+            <outline text="#4 进入前置规则判断 · backend/api/v1/unified_chat.py:300">
               <outline text="PyCharm Watch req.message" />
               <outline text="页面提交的完整文本。" />
               <outline text="按 Step Into 进入 _pre_filter。此处每次收到新的统一聊天请求都会经过。" />
             </outline>
-            <outline text="#5 对比原文与清洗结果 · backend/api/v1/unified_chat.py:176">
+            <outline text="#5 对比原文与清洗结果 · backend/api/v1/unified_chat.py:168">
               <outline text="PyCharm Watch t, t_lower" />
               <outline text="首尾空白、大小写及末尾标点会被处理。" />
               <outline text="问候、感谢和道别需要匹配整句。身份和功能规则在原文中搜索。" />
             </outline>
-            <outline text="#6 检查前置规则的返回值 · backend/api/v1/unified_chat.py:318">
+            <outline text="#6 检查前置规则的返回值 · backend/api/v1/unified_chat.py:301">
               <outline text="PyCharm Watch pre_reply is None" />
               <outline text="为 True 时继续识别意图。" />
-              <outline text="如果返回了模板，转到「规则拦截」跟踪第 319 行。" />
+              <outline text="如果返回了模板，转到「规则拦截」跟踪第 302 行。" />
             </outline>
           </outline>
           <outline text="02 · 检查模型路由">
-            <outline text="#7 把原文交给意图模型 · backend/api/v1/unified_chat.py:324">
+            <outline text="#7 把原文交给意图模型 · backend/api/v1/unified_chat.py:307">
               <outline text="PyCharm Watch req.message" />
               <outline text="保持原始大小写和标点。" />
               <outline text="按 Step Into 进入 _llm_route。" />
             </outline>
-            <outline text="#8 调用意图模型 · backend/api/v1/unified_chat.py:258">
+            <outline text="#8 调用意图模型 · backend/api/v1/unified_chat.py:232">
               <outline text="PyCharm Watch _ROUTE_PROMPT.format(message=message).splitlines()[-1]" />
               <outline text="提示词最后一行包含当前用户消息。" />
-              <outline text="第 257 行取得 intent 模型。本次 await 返回之前，resp 尚未赋值。" />
+              <outline text="第 231 行取得 intent 模型。本次 await 返回之前，resp 尚未赋值。" />
             </outline>
-            <outline text="#9 解析模型的原始返回 · backend/api/v1/unified_chat.py:262">
+            <outline text="#9 解析模型的原始返回 · backend/api/v1/unified_chat.py:236">
               <outline text="PyCharm Watch raw" />
               <outline text="观察是否为含 label 和 reason 的 JSON 文本。" />
-              <outline text="执行 json.loads 后才有 parsed。解析失败时流程转到第 273 行。" />
+              <outline text="执行 json.loads 后才有 parsed。解析失败时流程转到第 252 行。" />
             </outline>
-            <outline text="#10 检查实际抛出的异常 · backend/api/v1/unified_chat.py:273">
+            <outline text="#10 检查实际抛出的异常 · backend/api/v1/unified_chat.py:252">
               <outline text="PyCharm Watch type(e).__name__" />
               <outline text="核对是否为解析错误。" />
               <outline text="本行会捕获多种错误，须根据异常类型和调用位置判断原因。" />
             </outline>
-            <outline text="#11 检查回退结果 · backend/api/v1/unified_chat.py:277">
-              <outline text="PyCharm Watch label, reason" />
-              <outline text="回退时 label 为 qa。" />
-              <outline text="在第 262 行检查原始内容。解析失败会进入第 273 行。模型超时等异常也会进入这里，请核对异常类型。" />
+            <outline text="#11 检查回退结果 · backend/api/v1/unified_chat.py:258">
+              <outline text="PyCharm Watch label, fallback_used, reason" />
+              <outline text="label 为 qa，fallback_used 为 True。" />
+              <outline text="在第 236 行检查原始内容。解析失败会进入第 252 行。模型超时等异常也会进入这里，请核对异常类型。" />
             </outline>
-            <outline text="#12 发送路由决策卡片 · backend/api/v1/unified_chat.py:327">
-              <outline text="PyCharm Watch decision.label, decision.execution_mode.value, decision.reason" />
-              <outline text="本路线跟踪 qa 分支。" />
-              <outline text="执行模式和展示的 Agent 类型仅用于说明，实际分支由 label 决定。" />
+            <outline text="#12 发送路由决策卡片 · backend/api/v1/unified_chat.py:310">
+              <outline text="PyCharm Watch decision.label, decision.execution_mode.value, decision.fallback_used, decision.reason" />
+              <outline text="本路线跟踪 qa，执行模式为 single，fallback_used 为 True。" />
+              <outline text="前端依据 fallback_used 和 execution_mode 展示状态。后端依据 label 选择分支。" />
             </outline>
-            <outline text="#13 按标签选择业务分支 · backend/api/v1/unified_chat.py:340">
+            <outline text="#13 按标签选择业务分支 · backend/api/v1/unified_chat.py:324">
               <outline text="PyCharm Watch label" />
               <outline text="qa" />
               <outline text="只有 qa 会在这个请求中运行问答图。" />
             </outline>
           </outline>
           <outline text="03 · 开启问答事件流">
-            <outline text="#14 查询问答图缓存 · backend/core/orchestrator.py:101">
+            <outline text="#14 查询问答图缓存 · backend/core/orchestrator.py:100">
               <outline text="PyCharm Watch agent_type.value, agent_type in self._agent_graphs" />
               <outline text="查看当前进程是否已缓存 qa 图。" />
               <outline text="统一聊天从编排器取图，然后由接口自行调用 astream_events。" />
@@ -894,9 +949,9 @@
             <outline text="#15 首次构图时绑定检查点 · backend/agents/qa/graph.py:130">
               <outline text="PyCharm Watch list(builder.nodes)" />
               <outline text="图里已注册的节点。" />
-              <outline text="仅当需要编译时命中。已缓存时直接跟进统一入口第 427 行。" />
+              <outline text="仅当需要编译时命中。已缓存时直接跟进统一入口第 411 行。" />
             </outline>
-            <outline text="#16 开始迭代图事件 · backend/api/v1/unified_chat.py:427">
+            <outline text="#16 开始迭代图事件 · backend/api/v1/unified_chat.py:411">
               <outline text="断点条件 'event' not in locals()" />
               <outline text="PyCharm Watch config['configurable']['thread_id'], initial_state['course_id']" />
               <outline text="会话键由当前用户与会话 ID 组成，统一入口未指定课程。" />
@@ -904,46 +959,51 @@
             </outline>
           </outline>
           <outline text="04 · 返回文本和来源">
-            <outline text="#17 透传非空回答片段 · backend/api/v1/unified_chat.py:439">
+            <outline text="#17 透传非空回答片段 · backend/api/v1/unified_chat.py:423">
               <outline text="PyCharm Watch node, len(chunk.content)" />
               <outline text="当前生成节点和本次片段长度。" />
               <outline text="一次事件可以包含多个字符。看到首段后可暂时禁用此断点。" />
             </outline>
-            <outline text="#18 推送回答元数据 · backend/api/v1/unified_chat.py:458">
+            <outline text="#18 推送回答元数据 · backend/api/v1/unified_chat.py:442">
               <outline text="PyCharm Watch answer_mode, confidence, sources" />
               <outline text="核对最终模式、分数和实际引用。" />
-              <outline text="若第 453 行产生 error，此处可能跳过。" />
+              <outline text="问答图产出 answer_mode 后才发送 meta。RAG 得分来自检索，问答发生 error 时会跳过此处。" />
             </outline>
-            <outline text="#19 发送结束事件 · backend/api/v1/unified_chat.py:393">
+            <outline text="#19 发送结束事件 · backend/api/v1/unified_chat.py:377">
               <outline text="PyCharm Watch label" />
               <outline text="qa" />
               <outline text="问答子生成器出错后外层也可能发送 done，因此还要检查 error。" />
             </outline>
           </outline>
           <outline text="05 · 回到浏览器核对回答">
-            <outline text="#20 确认收到的事件类型 · frontend/src/views/UnifiedChatView.vue:281">
-              <outline text="浏览器 Watch evt.type" />
-              <outline text="核对 routing_decision、progress、token、meta、done 及可能出现的 error。" />
-              <outline text="第 279 行将 data 行解析为对象。网络数据块和完整事件没有一一对应关系。" />
+            <outline text="#20 读取路由决策事件 · frontend/src/views/UnifiedChatView.vue:260">
+              <outline text="浏览器 Watch [evt.label, evt.execution_mode, evt.fallback_used, evt.reason]" />
+              <outline text="收到 qa、single、true 和判断说明。" />
+              <outline text="在第 260 行只会停到 routing_decision。第 269 行交给流式卡片，流结束后保存到消息。浏览器和后端断点可能交错。" />
             </outline>
-            <outline text="#21 追加回复文本 · frontend/src/views/UnifiedChatView.vue:298">
+            <outline text="#21 确认路由卡片状态 · frontend/src/components/chat/RoutingDecisionCard.vue:61">
+              <outline text="浏览器 Watch [props.decision.fallback_used, props.decision.execution_mode, props.decision.agent_display]" />
+              <outline text="本次路由卡片应显示“已降级处理”。" />
+              <outline text="先判断是否降级，再按执行模式选择文案。流式卡片和最终消息共用这个组件，断点可能触发两次。" />
+            </outline>
+            <outline text="#22 追加回复文本 · frontend/src/views/UnifiedChatView.vue:277">
               <outline text="浏览器 Watch evt.content" />
               <outline text="本次事件中的文本。" />
               <outline text="执行当前行后查看 streamingText.value。done 不会再追加文字。" />
             </outline>
-            <outline text="#22 接收来源列表 · frontend/src/views/UnifiedChatView.vue:319">
+            <outline text="#23 接收来源列表 · frontend/src/views/UnifiedChatView.vue:298">
               <outline text="浏览器 Watch [evt.answer_mode, evt.confidence, evt.sources]" />
-              <outline text="与后端第 458 行对应。" />
-              <outline text="该分支只在收到 meta 时进入。" />
+              <outline text="与后端第 442 行对应。" />
+              <outline text="仅在收到 meta 后读取回答模式和来源。RAG 标签显示该事件提供的检索分数。" />
             </outline>
-            <outline text="#23 流结束后保存助手消息 · frontend/src/views/UnifiedChatView.vue:345">
+            <outline text="#24 流结束后保存助手消息 · frontend/src/views/UnifiedChatView.vue:326">
               <outline text="浏览器 Watch [streamingText.value.length, lastSources.value.length]" />
-              <outline text="查看完整回复长度和来源数。" />
-              <outline text="reader.read() 结束后才组装最终消息。第 359 行会清空临时文字，检查完整回复要在此之前。" />
+              <outline text="核对保留的问答正文或服务异常提示，以及来源数。" />
+              <outline text="reader.read() 结束后才组装最终消息。第 340 行会清空临时文字，检查完整回复要在此之前。" />
             </outline>
           </outline>
           <outline text="对照练习">
-            <outline text="在第 327 行查看 decision.reason，并在浏览器收到的 routing_decision 中核对。如果没有异常，可对照正常问答。" />
+            <outline text="在第 310 行核对 decision.label 和 decision.fallback_used，再到浏览器检查 routing_decision 和卡片状态。对比模型正常选择 qa 和异常转入 qa 时的区别。" />
           </outline>
         </outline>
         <outline text="未知标签 · 路由降级 · /chat">
@@ -951,81 +1011,81 @@
           <outline text="在首页打开 AI 助手，发送“Redis 是什么？”。仅在模型返回的标签不在允许列表时跟进此分支。" />
           <outline text="POST /api/v1/chat/stream" />
           <outline text="01 · 从浏览器进入 FastAPI">
-            <outline text="#1 从 AI 助手发送 POST 请求 · frontend/src/views/UnifiedChatView.vue:241">
+            <outline text="#1 从 AI 助手发送 POST 请求 · frontend/src/views/UnifiedChatView.vue:219">
               <outline text="浏览器 Watch ({ session_id: sessionId.value, message: text })" />
               <outline text="message 为“Redis 是什么？”，session_id 取自当前登录用户。" />
               <outline text="在浏览器 Sources 中定位该行。回车或点击发送后先停在 fetch 之前，继续执行后在 Network 查看 stream 的 Payload。请求地址由 apiBase 与路径拼接，Authorization 由页面携带。" />
             </outline>
-            <outline text="#2 FastAPI 验证登录身份 · backend/dependencies.py:71">
+            <outline text="#2 FastAPI 验证登录身份 · backend/dependencies.py:69">
               <outline text="PyCharm Watch bool(user_id), role, bool(tenant_id)" />
               <outline text="身份校验成功时可见当前角色和租户是否存在。" />
               <outline text="这是多个接口共用的依赖。只跟本次请求时，等页面加载完成后再启用断点。若返回 401，检查登录状态并重新登录。" />
             </outline>
-            <outline text="#3 接收请求并创建 SSE 响应 · backend/api/v1/unified_chat.py:395">
+            <outline text="#3 接收请求并创建 SSE 响应 · backend/api/v1/unified_chat.py:379">
               <outline text="PyCharm Watch req.message, req.session_id" />
               <outline text="核对“Redis 是什么？”和刚才浏览器发送的会话 ID。" />
-              <outline text="main.py 第 79 行、api/router.py 第 11 行与本文件第 294 行依次注册 /api/v1、/chat、/stream。请求体经校验后才到此处，响应开始迭代时才进入第 317 行。" />
+              <outline text="main.py 第 79 行、api/router.py 第 11 行与本文件第 277 行依次注册 /api/v1、/chat、/stream。请求体经校验后才到此处，响应开始迭代时才进入第 300 行。" />
             </outline>
-            <outline text="#4 进入前置规则判断 · backend/api/v1/unified_chat.py:317">
+            <outline text="#4 进入前置规则判断 · backend/api/v1/unified_chat.py:300">
               <outline text="PyCharm Watch req.message" />
               <outline text="页面提交的完整文本。" />
               <outline text="按 Step Into 进入 _pre_filter。此处每次收到新的统一聊天请求都会经过。" />
             </outline>
-            <outline text="#5 对比原文与清洗结果 · backend/api/v1/unified_chat.py:176">
+            <outline text="#5 对比原文与清洗结果 · backend/api/v1/unified_chat.py:168">
               <outline text="PyCharm Watch t, t_lower" />
               <outline text="首尾空白、大小写及末尾标点会被处理。" />
               <outline text="问候、感谢和道别需要匹配整句。身份和功能规则在原文中搜索。" />
             </outline>
-            <outline text="#6 检查前置规则的返回值 · backend/api/v1/unified_chat.py:318">
+            <outline text="#6 检查前置规则的返回值 · backend/api/v1/unified_chat.py:301">
               <outline text="PyCharm Watch pre_reply is None" />
               <outline text="为 True 时继续识别意图。" />
-              <outline text="如果返回了模板，转到「规则拦截」跟踪第 319 行。" />
+              <outline text="如果返回了模板，转到「规则拦截」跟踪第 302 行。" />
             </outline>
           </outline>
           <outline text="02 · 检查模型路由">
-            <outline text="#7 把原文交给意图模型 · backend/api/v1/unified_chat.py:324">
+            <outline text="#7 把原文交给意图模型 · backend/api/v1/unified_chat.py:307">
               <outline text="PyCharm Watch req.message" />
               <outline text="保持原始大小写和标点。" />
               <outline text="按 Step Into 进入 _llm_route。" />
             </outline>
-            <outline text="#8 调用意图模型 · backend/api/v1/unified_chat.py:258">
+            <outline text="#8 调用意图模型 · backend/api/v1/unified_chat.py:232">
               <outline text="PyCharm Watch _ROUTE_PROMPT.format(message=message).splitlines()[-1]" />
               <outline text="提示词最后一行包含当前用户消息。" />
-              <outline text="第 257 行取得 intent 模型。本次 await 返回之前，resp 尚未赋值。" />
+              <outline text="第 231 行取得 intent 模型。本次 await 返回之前，resp 尚未赋值。" />
             </outline>
-            <outline text="#9 解析模型的原始返回 · backend/api/v1/unified_chat.py:262">
+            <outline text="#9 解析模型的原始返回 · backend/api/v1/unified_chat.py:236">
               <outline text="PyCharm Watch raw" />
               <outline text="观察是否为含 label 和 reason 的 JSON 文本。" />
-              <outline text="执行 json.loads 后才有 parsed。解析失败时流程转到第 273 行。" />
+              <outline text="执行 json.loads 后才有 parsed。解析失败时流程转到第 252 行。" />
             </outline>
-            <outline text="#10 校验六类意图 · backend/api/v1/unified_chat.py:266">
-              <outline text="PyCharm Watch label, reason, label in _VALID_LABELS" />
-              <outline text="观察标准化后的标签与判断理由。" />
-              <outline text="缺失 label 时默认使用 qa。未注册的字符串会进入第 267 行。" />
+            <outline text="#10 校验六类意图 · backend/api/v1/unified_chat.py:242">
+              <outline text="PyCharm Watch raw_label, label, label in _ROUTES" />
+              <outline text="核对模型原始标签、标准化后的标签以及是否命中路由表。" />
+              <outline text="合法标签选择对应功能。缺失、非字符串、空白或未知的标签都触发降级。" />
             </outline>
-            <outline text="#11 修正未知标签 · backend/api/v1/unified_chat.py:268">
-              <outline text="PyCharm Watch label, reason" />
+            <outline text="#11 修正未知标签 · backend/api/v1/unified_chat.py:244">
+              <outline text="PyCharm Watch raw_label, label, reason" />
               <outline text="当前 label 不在允许列表中。" />
-              <outline text="当前行执行后 label 为 qa，reason 保留模型原解释。" />
+              <outline text="从当前行开始转入 qa，设置 fallback_used 并替换无效标签的判断依据。" />
             </outline>
-            <outline text="#12 检查回退结果 · backend/api/v1/unified_chat.py:277">
-              <outline text="PyCharm Watch label, reason" />
-              <outline text="回退时 label 为 qa。" />
-              <outline text="检查模型的原始标签和 reason。只改写 label，保留已解析的 reason。" />
+            <outline text="#12 检查回退结果 · backend/api/v1/unified_chat.py:258">
+              <outline text="PyCharm Watch label, fallback_used, reason" />
+              <outline text="label 为 qa，fallback_used 为 True。" />
+              <outline text="缺失、空白或未知的标签都会触发降级。观察 raw_label 的原始值，再核对转入问答的原因。" />
             </outline>
-            <outline text="#13 发送路由决策卡片 · backend/api/v1/unified_chat.py:327">
-              <outline text="PyCharm Watch decision.label, decision.execution_mode.value, decision.reason" />
-              <outline text="本路线跟踪 qa 分支。" />
-              <outline text="执行模式和展示的 Agent 类型仅用于说明，实际分支由 label 决定。" />
+            <outline text="#13 发送路由决策卡片 · backend/api/v1/unified_chat.py:310">
+              <outline text="PyCharm Watch decision.label, decision.execution_mode.value, decision.fallback_used, decision.reason" />
+              <outline text="本路线跟踪 qa，执行模式为 single，fallback_used 为 True。" />
+              <outline text="前端依据 fallback_used 和 execution_mode 展示状态。后端依据 label 选择分支。" />
             </outline>
-            <outline text="#14 按标签选择业务分支 · backend/api/v1/unified_chat.py:340">
+            <outline text="#14 按标签选择业务分支 · backend/api/v1/unified_chat.py:324">
               <outline text="PyCharm Watch label" />
               <outline text="qa" />
               <outline text="只有 qa 会在这个请求中运行问答图。" />
             </outline>
           </outline>
           <outline text="03 · 开启问答事件流">
-            <outline text="#15 查询问答图缓存 · backend/core/orchestrator.py:101">
+            <outline text="#15 查询问答图缓存 · backend/core/orchestrator.py:100">
               <outline text="PyCharm Watch agent_type.value, agent_type in self._agent_graphs" />
               <outline text="查看当前进程是否已缓存 qa 图。" />
               <outline text="统一聊天从编排器取图，然后由接口自行调用 astream_events。" />
@@ -1033,9 +1093,9 @@
             <outline text="#16 首次构图时绑定检查点 · backend/agents/qa/graph.py:130">
               <outline text="PyCharm Watch list(builder.nodes)" />
               <outline text="图里已注册的节点。" />
-              <outline text="仅当需要编译时命中。已缓存时直接跟进统一入口第 427 行。" />
+              <outline text="仅当需要编译时命中。已缓存时直接跟进统一入口第 411 行。" />
             </outline>
-            <outline text="#17 开始迭代图事件 · backend/api/v1/unified_chat.py:427">
+            <outline text="#17 开始迭代图事件 · backend/api/v1/unified_chat.py:411">
               <outline text="断点条件 'event' not in locals()" />
               <outline text="PyCharm Watch config['configurable']['thread_id'], initial_state['course_id']" />
               <outline text="会话键由当前用户与会话 ID 组成，统一入口未指定课程。" />
@@ -1043,46 +1103,51 @@
             </outline>
           </outline>
           <outline text="04 · 返回文本和来源">
-            <outline text="#18 透传非空回答片段 · backend/api/v1/unified_chat.py:439">
+            <outline text="#18 透传非空回答片段 · backend/api/v1/unified_chat.py:423">
               <outline text="PyCharm Watch node, len(chunk.content)" />
               <outline text="当前生成节点和本次片段长度。" />
               <outline text="一次事件可以包含多个字符。看到首段后可暂时禁用此断点。" />
             </outline>
-            <outline text="#19 推送回答元数据 · backend/api/v1/unified_chat.py:458">
+            <outline text="#19 推送回答元数据 · backend/api/v1/unified_chat.py:442">
               <outline text="PyCharm Watch answer_mode, confidence, sources" />
               <outline text="核对最终模式、分数和实际引用。" />
-              <outline text="若第 453 行产生 error，此处可能跳过。" />
+              <outline text="问答图产出 answer_mode 后才发送 meta。RAG 得分来自检索，问答发生 error 时会跳过此处。" />
             </outline>
-            <outline text="#20 发送结束事件 · backend/api/v1/unified_chat.py:393">
+            <outline text="#20 发送结束事件 · backend/api/v1/unified_chat.py:377">
               <outline text="PyCharm Watch label" />
               <outline text="qa" />
               <outline text="问答子生成器出错后外层也可能发送 done，因此还要检查 error。" />
             </outline>
           </outline>
           <outline text="05 · 回到浏览器核对回答">
-            <outline text="#21 确认收到的事件类型 · frontend/src/views/UnifiedChatView.vue:281">
-              <outline text="浏览器 Watch evt.type" />
-              <outline text="核对 routing_decision、progress、token、meta、done 及可能出现的 error。" />
-              <outline text="第 279 行将 data 行解析为对象。网络数据块和完整事件没有一一对应关系。" />
+            <outline text="#21 读取路由决策事件 · frontend/src/views/UnifiedChatView.vue:260">
+              <outline text="浏览器 Watch [evt.label, evt.execution_mode, evt.fallback_used, evt.reason]" />
+              <outline text="收到 qa、single、true 和判断说明。" />
+              <outline text="在第 260 行只会停到 routing_decision。第 269 行交给流式卡片，流结束后保存到消息。浏览器和后端断点可能交错。" />
             </outline>
-            <outline text="#22 追加回复文本 · frontend/src/views/UnifiedChatView.vue:298">
+            <outline text="#22 确认路由卡片状态 · frontend/src/components/chat/RoutingDecisionCard.vue:61">
+              <outline text="浏览器 Watch [props.decision.fallback_used, props.decision.execution_mode, props.decision.agent_display]" />
+              <outline text="本次路由卡片应显示“已降级处理”。" />
+              <outline text="先判断是否降级，再按执行模式选择文案。流式卡片和最终消息共用这个组件，断点可能触发两次。" />
+            </outline>
+            <outline text="#23 追加回复文本 · frontend/src/views/UnifiedChatView.vue:277">
               <outline text="浏览器 Watch evt.content" />
               <outline text="本次事件中的文本。" />
               <outline text="执行当前行后查看 streamingText.value。done 不会再追加文字。" />
             </outline>
-            <outline text="#23 接收来源列表 · frontend/src/views/UnifiedChatView.vue:319">
+            <outline text="#24 接收来源列表 · frontend/src/views/UnifiedChatView.vue:298">
               <outline text="浏览器 Watch [evt.answer_mode, evt.confidence, evt.sources]" />
-              <outline text="与后端第 458 行对应。" />
-              <outline text="该分支只在收到 meta 时进入。" />
+              <outline text="与后端第 442 行对应。" />
+              <outline text="仅在收到 meta 后读取回答模式和来源。RAG 标签显示该事件提供的检索分数。" />
             </outline>
-            <outline text="#24 流结束后保存助手消息 · frontend/src/views/UnifiedChatView.vue:345">
+            <outline text="#25 流结束后保存助手消息 · frontend/src/views/UnifiedChatView.vue:326">
               <outline text="浏览器 Watch [streamingText.value.length, lastSources.value.length]" />
-              <outline text="查看完整回复长度和来源数。" />
-              <outline text="reader.read() 结束后才组装最终消息。第 359 行会清空临时文字，检查完整回复要在此之前。" />
+              <outline text="核对保留的问答正文或服务异常提示，以及来源数。" />
+              <outline text="reader.read() 结束后才组装最终消息。第 340 行会清空临时文字，检查完整回复要在此之前。" />
             </outline>
           </outline>
           <outline text="对照练习">
-            <outline text="在第 327 行查看 decision.reason，并在浏览器收到的 routing_decision 中核对。如果没有异常，可对照正常问答。" />
+            <outline text="在第 310 行核对 decision.label 和 decision.fallback_used，再到浏览器检查 routing_decision 和卡片状态。对比模型正常选择 qa 和异常转入 qa 时的区别。" />
           </outline>
         </outline>
         <outline text="模型超时 · 路由降级 · /chat">
@@ -1090,71 +1155,71 @@
           <outline text="在首页打开 AI 助手，发送“Redis 是什么？”。仅在模型调用超时并抛出异常时跟进此分支。" />
           <outline text="POST /api/v1/chat/stream" />
           <outline text="01 · 从浏览器进入 FastAPI">
-            <outline text="#1 从 AI 助手发送 POST 请求 · frontend/src/views/UnifiedChatView.vue:241">
+            <outline text="#1 从 AI 助手发送 POST 请求 · frontend/src/views/UnifiedChatView.vue:219">
               <outline text="浏览器 Watch ({ session_id: sessionId.value, message: text })" />
               <outline text="message 为“Redis 是什么？”，session_id 取自当前登录用户。" />
               <outline text="在浏览器 Sources 中定位该行。回车或点击发送后先停在 fetch 之前，继续执行后在 Network 查看 stream 的 Payload。请求地址由 apiBase 与路径拼接，Authorization 由页面携带。" />
             </outline>
-            <outline text="#2 FastAPI 验证登录身份 · backend/dependencies.py:71">
+            <outline text="#2 FastAPI 验证登录身份 · backend/dependencies.py:69">
               <outline text="PyCharm Watch bool(user_id), role, bool(tenant_id)" />
               <outline text="身份校验成功时可见当前角色和租户是否存在。" />
               <outline text="这是多个接口共用的依赖。只跟本次请求时，等页面加载完成后再启用断点。若返回 401，检查登录状态并重新登录。" />
             </outline>
-            <outline text="#3 接收请求并创建 SSE 响应 · backend/api/v1/unified_chat.py:395">
+            <outline text="#3 接收请求并创建 SSE 响应 · backend/api/v1/unified_chat.py:379">
               <outline text="PyCharm Watch req.message, req.session_id" />
               <outline text="核对“Redis 是什么？”和刚才浏览器发送的会话 ID。" />
-              <outline text="main.py 第 79 行、api/router.py 第 11 行与本文件第 294 行依次注册 /api/v1、/chat、/stream。请求体经校验后才到此处，响应开始迭代时才进入第 317 行。" />
+              <outline text="main.py 第 79 行、api/router.py 第 11 行与本文件第 277 行依次注册 /api/v1、/chat、/stream。请求体经校验后才到此处，响应开始迭代时才进入第 300 行。" />
             </outline>
-            <outline text="#4 进入前置规则判断 · backend/api/v1/unified_chat.py:317">
+            <outline text="#4 进入前置规则判断 · backend/api/v1/unified_chat.py:300">
               <outline text="PyCharm Watch req.message" />
               <outline text="页面提交的完整文本。" />
               <outline text="按 Step Into 进入 _pre_filter。此处每次收到新的统一聊天请求都会经过。" />
             </outline>
-            <outline text="#5 对比原文与清洗结果 · backend/api/v1/unified_chat.py:176">
+            <outline text="#5 对比原文与清洗结果 · backend/api/v1/unified_chat.py:168">
               <outline text="PyCharm Watch t, t_lower" />
               <outline text="首尾空白、大小写及末尾标点会被处理。" />
               <outline text="问候、感谢和道别需要匹配整句。身份和功能规则在原文中搜索。" />
             </outline>
-            <outline text="#6 检查前置规则的返回值 · backend/api/v1/unified_chat.py:318">
+            <outline text="#6 检查前置规则的返回值 · backend/api/v1/unified_chat.py:301">
               <outline text="PyCharm Watch pre_reply is None" />
               <outline text="为 True 时继续识别意图。" />
-              <outline text="如果返回了模板，转到「规则拦截」跟踪第 319 行。" />
+              <outline text="如果返回了模板，转到「规则拦截」跟踪第 302 行。" />
             </outline>
           </outline>
           <outline text="02 · 检查模型路由">
-            <outline text="#7 把原文交给意图模型 · backend/api/v1/unified_chat.py:324">
+            <outline text="#7 把原文交给意图模型 · backend/api/v1/unified_chat.py:307">
               <outline text="PyCharm Watch req.message" />
               <outline text="保持原始大小写和标点。" />
               <outline text="按 Step Into 进入 _llm_route。" />
             </outline>
-            <outline text="#8 调用意图模型 · backend/api/v1/unified_chat.py:258">
+            <outline text="#8 调用意图模型 · backend/api/v1/unified_chat.py:232">
               <outline text="PyCharm Watch _ROUTE_PROMPT.format(message=message).splitlines()[-1]" />
               <outline text="提示词最后一行包含当前用户消息。" />
-              <outline text="第 257 行取得 intent 模型。本次 await 返回之前，resp 尚未赋值。" />
+              <outline text="第 231 行取得 intent 模型。本次 await 返回之前，resp 尚未赋值。" />
             </outline>
-            <outline text="#9 检查实际抛出的异常 · backend/api/v1/unified_chat.py:273">
+            <outline text="#9 检查实际抛出的异常 · backend/api/v1/unified_chat.py:252">
               <outline text="PyCharm Watch type(e).__name__" />
               <outline text="核对是否为超时或其包装异常。" />
               <outline text="本行会捕获多种错误，须根据异常类型和调用位置判断原因。" />
             </outline>
-            <outline text="#10 检查回退结果 · backend/api/v1/unified_chat.py:277">
-              <outline text="PyCharm Watch label, reason" />
-              <outline text="回退时 label 为 qa。" />
-              <outline text="在第 273 行检查异常类型。超时会跳过 JSON 解析，后续 QA 调用也可能受影响。" />
+            <outline text="#10 检查回退结果 · backend/api/v1/unified_chat.py:258">
+              <outline text="PyCharm Watch label, fallback_used, reason" />
+              <outline text="label 为 qa，fallback_used 为 True。" />
+              <outline text="在第 252 行检查异常类型。超时会跳过 JSON 解析，后续 QA 调用也可能受影响。" />
             </outline>
-            <outline text="#11 发送路由决策卡片 · backend/api/v1/unified_chat.py:327">
-              <outline text="PyCharm Watch decision.label, decision.execution_mode.value, decision.reason" />
-              <outline text="本路线跟踪 qa 分支。" />
-              <outline text="执行模式和展示的 Agent 类型仅用于说明，实际分支由 label 决定。" />
+            <outline text="#11 发送路由决策卡片 · backend/api/v1/unified_chat.py:310">
+              <outline text="PyCharm Watch decision.label, decision.execution_mode.value, decision.fallback_used, decision.reason" />
+              <outline text="本路线跟踪 qa，执行模式为 single，fallback_used 为 True。" />
+              <outline text="前端依据 fallback_used 和 execution_mode 展示状态。后端依据 label 选择分支。" />
             </outline>
-            <outline text="#12 按标签选择业务分支 · backend/api/v1/unified_chat.py:340">
+            <outline text="#12 按标签选择业务分支 · backend/api/v1/unified_chat.py:324">
               <outline text="PyCharm Watch label" />
               <outline text="qa" />
               <outline text="只有 qa 会在这个请求中运行问答图。" />
             </outline>
           </outline>
           <outline text="03 · 开启问答事件流">
-            <outline text="#13 查询问答图缓存 · backend/core/orchestrator.py:101">
+            <outline text="#13 查询问答图缓存 · backend/core/orchestrator.py:100">
               <outline text="PyCharm Watch agent_type.value, agent_type in self._agent_graphs" />
               <outline text="查看当前进程是否已缓存 qa 图。" />
               <outline text="统一聊天从编排器取图，然后由接口自行调用 astream_events。" />
@@ -1162,9 +1227,9 @@
             <outline text="#14 首次构图时绑定检查点 · backend/agents/qa/graph.py:130">
               <outline text="PyCharm Watch list(builder.nodes)" />
               <outline text="图里已注册的节点。" />
-              <outline text="仅当需要编译时命中。已缓存时直接跟进统一入口第 427 行。" />
+              <outline text="仅当需要编译时命中。已缓存时直接跟进统一入口第 411 行。" />
             </outline>
-            <outline text="#15 开始迭代图事件 · backend/api/v1/unified_chat.py:427">
+            <outline text="#15 开始迭代图事件 · backend/api/v1/unified_chat.py:411">
               <outline text="断点条件 'event' not in locals()" />
               <outline text="PyCharm Watch config['configurable']['thread_id'], initial_state['course_id']" />
               <outline text="会话键由当前用户与会话 ID 组成，统一入口未指定课程。" />
@@ -1172,46 +1237,51 @@
             </outline>
           </outline>
           <outline text="04 · 返回文本和来源">
-            <outline text="#16 透传非空回答片段 · backend/api/v1/unified_chat.py:439">
+            <outline text="#16 透传非空回答片段 · backend/api/v1/unified_chat.py:423">
               <outline text="PyCharm Watch node, len(chunk.content)" />
               <outline text="当前生成节点和本次片段长度。" />
               <outline text="一次事件可以包含多个字符。看到首段后可暂时禁用此断点。" />
             </outline>
-            <outline text="#17 推送回答元数据 · backend/api/v1/unified_chat.py:458">
+            <outline text="#17 推送回答元数据 · backend/api/v1/unified_chat.py:442">
               <outline text="PyCharm Watch answer_mode, confidence, sources" />
               <outline text="核对最终模式、分数和实际引用。" />
-              <outline text="若第 453 行产生 error，此处可能跳过。" />
+              <outline text="问答图产出 answer_mode 后才发送 meta。RAG 得分来自检索，问答发生 error 时会跳过此处。" />
             </outline>
-            <outline text="#18 发送结束事件 · backend/api/v1/unified_chat.py:393">
+            <outline text="#18 发送结束事件 · backend/api/v1/unified_chat.py:377">
               <outline text="PyCharm Watch label" />
               <outline text="qa" />
               <outline text="问答子生成器出错后外层也可能发送 done，因此还要检查 error。" />
             </outline>
           </outline>
           <outline text="05 · 回到浏览器核对回答">
-            <outline text="#19 确认收到的事件类型 · frontend/src/views/UnifiedChatView.vue:281">
-              <outline text="浏览器 Watch evt.type" />
-              <outline text="核对 routing_decision、progress、token、meta、done 及可能出现的 error。" />
-              <outline text="第 279 行将 data 行解析为对象。网络数据块和完整事件没有一一对应关系。" />
+            <outline text="#19 读取路由决策事件 · frontend/src/views/UnifiedChatView.vue:260">
+              <outline text="浏览器 Watch [evt.label, evt.execution_mode, evt.fallback_used, evt.reason]" />
+              <outline text="收到 qa、single、true 和判断说明。" />
+              <outline text="在第 260 行只会停到 routing_decision。第 269 行交给流式卡片，流结束后保存到消息。浏览器和后端断点可能交错。" />
             </outline>
-            <outline text="#20 追加回复文本 · frontend/src/views/UnifiedChatView.vue:298">
+            <outline text="#20 确认路由卡片状态 · frontend/src/components/chat/RoutingDecisionCard.vue:61">
+              <outline text="浏览器 Watch [props.decision.fallback_used, props.decision.execution_mode, props.decision.agent_display]" />
+              <outline text="本次路由卡片应显示“已降级处理”。" />
+              <outline text="先判断是否降级，再按执行模式选择文案。流式卡片和最终消息共用这个组件，断点可能触发两次。" />
+            </outline>
+            <outline text="#21 追加回复文本 · frontend/src/views/UnifiedChatView.vue:277">
               <outline text="浏览器 Watch evt.content" />
               <outline text="本次事件中的文本。" />
               <outline text="执行当前行后查看 streamingText.value。done 不会再追加文字。" />
             </outline>
-            <outline text="#21 接收来源列表 · frontend/src/views/UnifiedChatView.vue:319">
+            <outline text="#22 接收来源列表 · frontend/src/views/UnifiedChatView.vue:298">
               <outline text="浏览器 Watch [evt.answer_mode, evt.confidence, evt.sources]" />
-              <outline text="与后端第 458 行对应。" />
-              <outline text="该分支只在收到 meta 时进入。" />
+              <outline text="与后端第 442 行对应。" />
+              <outline text="仅在收到 meta 后读取回答模式和来源。RAG 标签显示该事件提供的检索分数。" />
             </outline>
-            <outline text="#22 流结束后保存助手消息 · frontend/src/views/UnifiedChatView.vue:345">
+            <outline text="#23 流结束后保存助手消息 · frontend/src/views/UnifiedChatView.vue:326">
               <outline text="浏览器 Watch [streamingText.value.length, lastSources.value.length]" />
-              <outline text="查看完整回复长度和来源数。" />
-              <outline text="reader.read() 结束后才组装最终消息。第 359 行会清空临时文字，检查完整回复要在此之前。" />
+              <outline text="核对保留的问答正文或服务异常提示，以及来源数。" />
+              <outline text="reader.read() 结束后才组装最终消息。第 340 行会清空临时文字，检查完整回复要在此之前。" />
             </outline>
           </outline>
           <outline text="对照练习">
-            <outline text="在第 327 行查看 decision.reason，并在浏览器收到的 routing_decision 中核对。如果没有异常，可对照正常问答。" />
+            <outline text="在第 310 行核对 decision.label 和 decision.fallback_used，再到浏览器检查 routing_decision 和卡片状态。对比模型正常选择 qa 和异常转入 qa 时的区别。" />
           </outline>
         </outline>
       </outline>
@@ -1434,7 +1504,7 @@
           <outline text="在「提交试卷」填写有效试卷 ID，上传 .docx。待批改后用教师账号打开 /teacher/exam-review 审核，学员回到提交记录查看结果。" />
           <outline text="POST /api/v1/exam/submit → POST /api/v1/exam/submissions/{submission_id}/confirm → GET /api/v1/exam/my-submissions/{submission_id}" />
           <outline text="01 · 学员提交与题库匹配">
-            <outline text="#1 浏览器上传答题文件 · frontend/src/api/exam.ts:92">
+            <outline text="#1 浏览器上传答题文件 · frontend/src/api/exam.ts:101">
               <outline text="浏览器 Watch [examId, file.size, form.has(&quot;file&quot;)]" />
               <outline text="试卷 ID、文件大小和表单文件字段" />
               <outline text="ExamSubmitView.vue 第 115 行提交。Network 中检查 /api/v1/exam/submit 的 multipart 表单是否含 exam_id 和 file。" />
@@ -1515,7 +1585,7 @@
               <outline text="应与学员提交编号相同" />
               <outline text="用教师账号进入 /teacher/exam-review，在待审列表选择该提交。GET 请求通过 _graph.aget_state 读取暂停时的预评数据。" />
             </outline>
-            <outline text="#16 教师提交审核决定 · frontend/src/api/exam.ts:107">
+            <outline text="#16 教师提交审核决定 · frontend/src/api/exam.ts:116">
               <outline text="浏览器 Watch [submissionId, data.action, data.modifications.length]" />
               <outline text="未改分为 approve，调整分数时为 modify" />
               <outline text="ExamReviewView.vue 第 269 行只提交实际改动的题目。确认会正式发布结果。" />
@@ -3074,22 +3144,22 @@
           <outline text="在 AI 助手发送“先改简历，再练面试”。从计划卡进入简历页，审查完成后到面试页选择该报告并开始。" />
           <outline text="POST /api/v1/chat/stream → POST /api/v1/resume/upload → POST /api/v1/interview/sessions" />
           <outline text="01 · 请求求职计划">
-            <outline text="#1 从 AI 助手发送 POST 请求 · frontend/src/views/UnifiedChatView.vue:241">
+            <outline text="#1 从 AI 助手发送 POST 请求 · frontend/src/views/UnifiedChatView.vue:219">
               <outline text="浏览器 Watch ({ session_id: sessionId.value, message: text })" />
               <outline text="message 为“先改简历，再练面试”，session_id 取自当前登录用户。" />
               <outline text="在浏览器 Sources 中定位该行。回车或点击发送后先停在 fetch 之前，继续执行后在 Network 查看 stream 的 Payload。请求地址由 apiBase 与路径拼接，Authorization 由页面携带。" />
             </outline>
-            <outline text="#2 核对路由标签 · backend/api/v1/unified_chat.py:340">
+            <outline text="#2 核对路由标签 · backend/api/v1/unified_chat.py:324">
               <outline text="PyCharm Watch label" />
               <outline text="取到 multi_agent 时才进入计划分支。" />
               <outline text="其他标签请按路由卡片继续排查。" />
             </outline>
-            <outline text="#3 返回计划卡 · backend/api/v1/unified_chat.py:356">
+            <outline text="#3 返回计划卡 · backend/api/v1/unified_chat.py:340">
               <outline text="PyCharm Watch decision.execution_mode.value" />
               <outline text="pipeline" />
-              <outline text="第 361 行开始构造简历和面试两张卡片。" />
+              <outline text="第 345 行开始构造简历和面试两张卡片。" />
             </outline>
-            <outline text="#4 核对两个跳转地址 · frontend/src/views/UnifiedChatView.vue:309">
+            <outline text="#4 核对两个跳转地址 · frontend/src/views/UnifiedChatView.vue:288">
               <outline text="浏览器 Watch evt.steps.map(s =&gt; s.action_url)" />
               <outline text="/resume、/interview" />
               <outline text="点击计划卡中的简历按钮会通过 router.push 跳转。" />

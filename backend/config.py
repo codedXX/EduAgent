@@ -3,7 +3,7 @@
 
 from pydantic_settings import BaseSettings   # Pydantic 的「配置基类」，能自动从环境变量/.env 读取并做类型校验
 from functools import lru_cache              # 标准库装饰器：缓存函数结果，让函数实际只执行一次
-import os, sys
+import os
 live_path = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 env_local_path = os.path.join(live_path, ".env.local")
@@ -74,10 +74,3 @@ class Settings(BaseSettings):
 def get_settings() -> Settings:
     """获取全局唯一的配置对象。任何模块要用配置，都调用这个函数。"""
     return Settings()                    # 首次调用时创建实例；之后每次都返回同一个缓存对象
-
-
-if __name__ == '__main__':
-    settings = get_settings()
-    print(settings.database_url)
-    print(settings.db_user)
-    ...

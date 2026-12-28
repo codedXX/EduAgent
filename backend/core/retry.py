@@ -11,7 +11,7 @@ from backend.core.exceptions import (            # 引入 3.3 定义的异常（
     InvalidInputError,
     AuthenticationError,
 )
-from backend.core.logger import get_logger,configure_logging
+from backend.core.logger import get_logger
 logger = get_logger(__name__)
 
 # ── 异常分类 ───────────────────────────────────────────────
@@ -178,48 +178,3 @@ def _system_fallback_response(agent_type: str) -> dict:
         "system_fallback": True,                      # 标记：走到了最后一层系统兜底
         "structured_output": None,
     }
-if __name__ == '__main__':
-    RETRY_DELAYS = [0.0, 0.0]  # 测试时把等待时间清零，不用真等 1s/3s
-    configure_logging()
-    calls = {"n": 0}
-
-    # ── ① 正常成功 ──────────────────────────────────────────────
-    @with_retry(agent_type="qa")
-    async def ok():
-        return "success"
-    # # ── ② 重试后成功 ────────────────────────────────────────────
-    @with_retry(agent_type="qa")
-    async def fail_twice_then_ok():
-        calls["n"] += 1
-        if calls["n"] < 3:
-            raise LLMAPIError("网络抖动")
-        return "recovered"
-
-    # # ── ③ 不可重试异常立即抛出 ──────────────────────────────────
-    @with_retry(agent_type="qa")
-    async def non_retryable():
-        raise InvalidInputError("输入非法")
-
-
-    # ── ④ 三次全败 + 无降级策略 → 第三层系统兜底 ────────────────
-    @with_retry(agent_type="")  # 空 agent_type → fallback_map 里找不到 → 直接系统兜底
-    async def always_fail():
-        raise LLMAPIError("一直失败")
-
-
-    # ── ⑤ 三次全败 + 有降级策略 → 第二层 Agent 降级 ─────────────
-    # 以 qa 为代表；resume / interview / exam_code / exam_subjective 结构完全相同
-    @with_retry(agent_type="qa")
-    async def qa_node_always_fail():
-        raise LLMAPIError("Milvus 连接超时")
-
-
-    async def main():
-        # result = await ok()
-        # print(f'result: {result}')
-        # result = await fail_twice_then_ok()
-        # result = await non_retryable()
-        # result = await always_fail()
-        result = await qa_node_always_fail()
-        print(f'result-->{result}')
-    asyncio.run(main())

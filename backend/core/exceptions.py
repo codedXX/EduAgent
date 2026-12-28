@@ -51,11 +51,3 @@ class InvalidInputError(EduAgentBaseError):
 class AuthenticationError(EduAgentBaseError):
     """认证失败。属于【不可重试】异常。"""
     pass
-if __name__ == '__main__':
-    # 抛出一个带上下文的异常，并用基类捕获
-    try:
-        raise LLMAPIError("中转站 超时", agent_type="qa", details={"timeout": 30})
-    except Exception as e:
-        print("捕获:", type(e).__name__, "| msg:", e, "| agent:", e.agent_type, "| details:", e.details)
-
-    print("LLMAPIError 是 EduAgentBaseError 子类:", issubclass(LLMAPIError, EduAgentBaseError))

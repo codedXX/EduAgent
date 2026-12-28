@@ -129,9 +129,3 @@ def build_qa_graph():
     # ── 编译（绑定 MemorySaver 实现多轮记忆）────────────────
     checkpointer = get_memory_saver("qa")
     return builder.compile(checkpointer=checkpointer)
-
-if __name__ == '__main__':
-
-    graph = build_qa_graph()
-    print('图编译成功')
-    print('节点列表：', list(graph.nodes.keys()))

@@ -48,7 +48,10 @@ def print_events(events: list[dict]):
         if t == "token":
             print(f"  [token] {e.get('content','')[:60]}")
         elif t == "routing_decision":
-            print(f"  [routing_decision] agent={e.get('agent_type')} mode={e.get('execution_mode')} reason={e.get('reason','')[:40]}")
+            print(
+                f"  [routing_decision] label={e['label']} mode={e['execution_mode']} "
+                f"fallback_used={e['fallback_used']} reason={e['reason'][:40]}"
+            )
         elif t == "guidance":
             print(f"  [guidance] {e.get('message','')[:60]}")
         elif t == "pipeline_plan":

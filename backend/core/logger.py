@@ -85,12 +85,3 @@ def configure_logging() -> None:
 def get_logger(name: str) -> _Logger:
     """对外的工厂函数：每个模块用 get_logger(__name__) 拿到自己的日志器。"""
     return _Logger(name)                       # 返回一个 _Logger 实例（包装了标准库 logger）
-if __name__ == '__main__':
-    configure_logging()  # 全局配置一次
-    log = get_logger("demo")
-    # log.info("user.login", user_id="u1", role="student")
-    # log.warning("cache.miss", key="abc")
-    try:
-        result = 1/0
-    except Exception as e:
-        log.error("计算错误", operation="divide", exc_info=True)

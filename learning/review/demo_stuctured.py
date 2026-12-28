@@ -14,7 +14,7 @@ from pathlib import Path
 
 from langchain_core.messages import SystemMessage, HumanMessage
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from backend.core.llm_factory import get_llm
 
 llm = get_llm("qa")

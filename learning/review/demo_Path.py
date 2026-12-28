@@ -20,12 +20,13 @@ from pathlib import Path
 # print(f"是目录吗? {p.is_dir()}")     # False
 #
 # # 6. 创建目录（自动创建父级，不怕报错）
-new_dir = Path("./my_output/logs")
+output = Path(__file__).resolve().parent / "my_output"
+new_dir = output / "logs"
 new_dir.mkdir(parents=True, exist_ok=True)  # parents=True 自动建父级，exist_ok=True 有则忽略
 print(f"目录已创建: {new_dir}")
 
 # 7. 读写文本文件（一步到位，不用再 open close）
-file_path = Path("./my_output/hello.txt")
+file_path = output / "hello.txt"
 file_path.write_text("Hello World!", encoding="utf-8")  # 写
 content = file_path.read_text(encoding="utf-8")         # 读
 print(f"读取内容: {content}")

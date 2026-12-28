@@ -13,7 +13,7 @@ const md = new MarkdownIt({
   html: false,
   linkify: true,
   typographer: true,
-  highlight(str, lang) {
+  highlight(str, lang): string {
     if (lang && hljs.getLanguage(lang)) {
       try {
         return (

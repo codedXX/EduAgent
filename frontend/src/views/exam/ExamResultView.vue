@@ -33,12 +33,12 @@
             <div class="weak-tags">
               <el-tag
                 v-for="wp in review.weak_points"
-                :key="wp.knowledge_point"
+                :key="wp.tag"
                 type="danger"
                 size="small"
                 style="margin: 4px"
               >
-                {{ wp.knowledge_point }}（错 {{ wp.wrong_count }} 题）
+                {{ wp.tag }}（错 {{ wp.wrong_count }} 题）
               </el-tag>
             </div>
             <div v-if="review.weak_points_summary" class="weak-summary">
@@ -93,12 +93,12 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { examApi, type ReviewDetail } from '@/api/exam'
+import { examApi, type StudentReview } from '@/api/exam'
 
 const route = useRoute()
 const router = useRouter()
 const loading = ref(true)
-const review = ref<ReviewDetail | null>(null)
+const review = ref<StudentReview | null>(null)
 let pollTimer: ReturnType<typeof setTimeout> | null = null
 
 const statusTitle = computed(() => {

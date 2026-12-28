@@ -127,34 +127,3 @@ class ResumeState(TypedDict):
     # ── 降级标记 ──
     fallback_used:    bool
     structured_output: Optional[dict]
-
-if __name__ == '__main__':
-    from pydantic import ValidationError
-
-    # ① 嵌套构建一份结构化简历，并 dump 成字典
-    r = ResumeStructured(
-        name="张三",
-        target_position="后端开发",
-        education=[EducationItem(school="某大学", major="计算机", degree="本科", duration="2020.09-2024.06")],
-        skills_list=["Java", "Spring Boot", "MySQL"],
-        projects=[ProjectItem(name="电商系统", role="后端", duration="2023.06-2023.12",
-                              tech_stack=["Spring Boot", "Redis"], description="做了下单与库存")],
-    )
-    # print(f'r-->{r}')
-    # print("=="*50)
-    # d = r.model_dump()
-    # print(f'd-->{d}')
-    # print("=="*50)
-    # print("① 结构化简历 name:", d["name"], "| 项目数:", len(d["projects"]),
-    #       "| 第一个项目技术栈:", d["projects"][0]["tech_stack"])
-    # # ③ IssueList 包装
-    # il = IssueList(items=[IssueItem(priority="high", dimension="项目深度",
-    #                                 description="项目描述空洞", location="项目-电商-第2句", suggestion="补充技术难点")])
-    # print("③ IssueList 条数:", len(il.items), "| 第一条优先级:", il.items[0].priority)
-
-    # ④ 校验：缺必填字段会报错
-    try:
-        EducationItem(school="只有学校")   # 缺 major/degree/duration
-    except ValidationError as e:
-        print("④ 缺必填字段校验:", e.error_count(), "个错误（major/degree/duration 必填）")
-        raise

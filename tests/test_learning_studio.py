@@ -20,10 +20,10 @@ ROUTES = json.loads(re.search(r'<script [^>]*id="studio-data"[^>]*>(.*?)</script
 
 # 页面对应的请求行、接口路径和 FastAPI 入口
 ENTRY_POINTS = {
-    "/chat": ("views/UnifiedChatView.vue", 241, "/chat/stream", "unified_chat.py"),
+    "/chat": ("views/UnifiedChatView.vue", 219, "/chat/stream", "unified_chat.py"),
     "/qa": ("views/qa/QAChatView.vue", 233, "/qa/chat/stream", "qa.py"),
     "/resume": ("api/resume.ts", 54, "/resume/upload", "resume.py"),
-    "/exam": ("api/exam.ts", 92, "/exam/submit", "exam.py"),
+    "/exam": ("api/exam.ts", 101, "/exam/submit", "exam.py"),
     "/interview": ("api/interview.ts", 80, "/interview/sessions", "interview.py"),
 }
 
@@ -115,6 +115,21 @@ def test_greeting_stops_before_model_routing():
     assert not any(s["fn"] == "_llm_route()" for s in chat)
     targets = "\n".join(dict(s["code"])[s["line"]] for s in chat)
     assert re.findall(r'"type":\s*"(\w+)"', targets) == ["token", "done"]
+
+
+def test_routing_walkthrough_follows_status_to_the_card():
+    for route in ROUTES:
+        if route["section"] != "intent":
+            continue
+        steps = steps_of(route)
+        cards = [s for s in steps if s["path"].endswith("/RoutingDecisionCard.vue")]
+        if not any(s["fn"] == "_llm_route()" for s in steps):
+            assert not cards
+            continue
+        assert any("decision.fallback_used" in s["watch"] for s in steps if s["path"].endswith(".py"))
+        assert any("evt.fallback_used" in s["watch"] for s in steps)
+        assert len(cards) == 1 and "execution_mode" in cards[0]["watch"]
+        assert "decision.confidence" not in json.dumps(route)
 
 
 @pytest.mark.parametrize("route", ROUTES, ids=lambda route: route["id"])

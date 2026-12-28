@@ -1,4 +1,4 @@
-# backend/mcp/hello_server.py —— 最小 MCP Server（教学演示，不依赖任何模型）
+"""最小 MCP 加法服务。运行 python -m learning.mcp.hello_mcp。"""
 
 from mcp.server.fastmcp import FastMCP
 
@@ -15,4 +15,4 @@ async def add(a: int, b: int) -> int:
 if __name__ == "__main__":
     import uvicorn
     # streamable_http_app() 把 mcp 变成标准 ASGI 应用，uvicorn 直接跑；端点为 /mcp
-    uvicorn.run(mcp.streamable_http_app(), host="0.0.0.0", port=8009)
+    uvicorn.run(mcp.streamable_http_app(), host="127.0.0.1", port=8009)

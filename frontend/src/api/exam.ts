@@ -54,6 +54,15 @@ export interface ReviewDetail {
   weak_points_summary: string
 }
 
+// 学员查询未发布的成绩时，接口只返回提交编号和状态。
+export interface StudentReview {
+  submission_id: string
+  status: string
+  pre_review_summary?: ReviewDetail['pre_review_summary']
+  weak_points?: ReviewDetail['weak_points']
+  weak_points_summary?: string
+}
+
 export interface ConfirmRequest {
   action: 'approve' | 'modify'
   modifications: Array<{
@@ -98,7 +107,7 @@ export const examApi = {
     client.get<{ items: PendingReviewItem[]; total: number }>('/exam/pending-reviews'),
 
   getSubmissionReview: (submissionId: string) =>
-    client.get<ReviewDetail>(`/exam/my-submissions/${submissionId}`),
+    client.get<StudentReview>(`/exam/my-submissions/${submissionId}`),
 
   getSubmissionReviewTeacher: (submissionId: string) =>
     client.get<ReviewDetail>(`/exam/submissions/${submissionId}/review`),

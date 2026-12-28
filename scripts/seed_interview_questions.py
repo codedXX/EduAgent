@@ -1,12 +1,9 @@
 # seed_interview_questions.py
 # 向 interview_questions 表插入 10 道 AI大模型开发工程师 面试题
-# 运行：conda activate edu_agent && python backend/agents/interview/manual_tests/seed_interview_questions.py
+# 在项目根目录运行 python -m scripts.seed_interview_questions
 
-import sys, asyncio, json
-sys.path.insert(0, ".")
-
-from dotenv import load_dotenv
-load_dotenv(".env.local")
+import asyncio
+import json
 
 from sqlalchemy import text
 from backend.dependencies import AsyncSessionLocal
@@ -99,4 +96,5 @@ async def main():
         print(f"  {i:2d}. [{r['difficulty']:6s}] {r['preview']}...")
 
 
-asyncio.run(main())
+if __name__ == "__main__":
+    asyncio.run(main())

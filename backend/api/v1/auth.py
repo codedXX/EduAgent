@@ -1,7 +1,6 @@
 import asyncio
 from datetime import datetime, timedelta, timezone
 
-import uvicorn
 from fastapi import APIRouter, HTTPException, status, Depends
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -101,8 +100,3 @@ async def get_me(
 ):
     """获取当前登录用户信息（用于验证 Token 是否有效）。"""
     return current_user
-if __name__ == '__main__':
-    from fastapi import FastAPI
-    app = FastAPI()
-    app.include_router(router)
-    uvicorn.run(app, host="0.0.0.0", port=8000)
